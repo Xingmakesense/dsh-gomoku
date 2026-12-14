@@ -639,6 +639,9 @@ export function apply(ctx: Context, config: Config): void {
     const dispose = ctx.webServer.register({
       kind: 'prefix',
       path: GOMOKU_PATH,
+      // DSH routes require an authenticated same-origin peer by default; keep
+      // that explicit so the board never exposes model-calling routes anonymously.
+      auth: 'required',
       handler: async (req, res) => {
         const writeJson = (status: number, body: unknown): void => {
           // The board page can navigate away mid-move; never write to a socket

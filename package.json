@@ -1,7 +1,7 @@
 {
   "name": "@xingmakesense/dsh-gomoku",
   "description": "Gomoku (five-in-a-row) for the dsh web GUI: AI move routes, model catalog, and default prompt (node half) plus a better-sidebar tab with the board (browser half)",
-  "version": "0.0.11",
+  "version": "0.0.12",
   "publishConfig": {
     "access": "public"
   },
@@ -36,12 +36,10 @@
     "client": {
       "inject": [
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-renderer"
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-theme"
       ],
       "platform": "web"
-    },
-    "engines": {
-      "dsh": ">=0.2.2-rc.3"
     }
   },
   "scripts": {
@@ -61,19 +59,13 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@deepseek-ai/schemastery": "~3.18.5"
+    "@deepseek-ai/schemastery": "~3.20.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.1.0",
-    "@deepseek-ai/dsh-client-locale": "^0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-ui-renderer": "^0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-ui-settings": "^0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-ui-slots": "^0.2.2-rc.3",
-    "@deepseek-ai/dsh-host-webserver": "^0.2.2-rc.3",
-    "@deepseek-ai/dsh-llm": "^0.2.2-rc.3",
-    "dsh-better-sidebar": "^0.32.1",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "@deepseek-ai/cordis": "^4.2.0",
+    "dsh-better-sidebar": "^0.35.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "peerDependenciesMeta": {
     "react-dom": {
@@ -81,20 +73,23 @@
     }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.1.0",
-    "@deepseek-ai/dsh-client-locale": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-ui-renderer": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-ui-settings": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-ui-slots": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-host-webserver": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-llm": "0.2.2-rc.3",
+    "@deepseek-ai/cordis": "4.2.0",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-store": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-responsive": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-settings": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-theme": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.2",
     "@types/node": "^24.0.0",
-    "@types/react": "~18.3.1",
-    "@types/react-dom": "~18.3.1",
-    "dsh-better-sidebar": "0.32.1",
+    "@types/react": "~19.3",
+    "@types/react-dom": "~19.3",
+    "dsh-better-sidebar": "0.35.1",
     "lightningcss": "^1.32.0",
-    "react": "^18.2.0",
-    "react-dom": "18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsdown": "^0.22.2",
     "typescript": "^6.0.3",
     "vitest": "^3.0.0"

@@ -7,8 +7,11 @@
  * tabs or collapsing the sidebar never resets a game or interrupts an
  * in-flight AI move.
  */
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { TabComponentProps } from 'dsh-better-sidebar'
+import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots/client'
+// Type-only: pulls the standard `useTheme` prop declaration.
+import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import { type GomokuT } from './i18n.ts'
 import { type GomokuKey } from './locales.ts'
@@ -21,10 +24,9 @@ import {
   type GameState,
 } from './store.ts'
 import css from './Gomoku.module.css'
-import { useColorScheme } from './theme.ts'
 
-/** The board page's full component props: the sidebar tab seat + the translator. */
-export type GomokuViewProps = TabComponentProps & { t: GomokuT }
+/** The board page's full component props: the sidebar tab seat, translator and theme hook. */
+export type GomokuViewProps = TabComponentProps & { t: GomokuT; useTheme: SnapshotSelectorHook<ThemeSnapshot> }
 
 /** The tab's + menu and settings-nav icon: a small four-stone grid. */
 export function gomokuIcon(size = 16) {
@@ -162,7 +164,7 @@ function coordTipStyle(row: number, col: number): { left: string; top: string; t
 }
 
 /** The gomoku sidebar page body: board + game-start controls. */
-export function GomokuView({ ctx, t }: GomokuViewProps) {
+export function GomokuView({ ctx, t, useTheme }: GomokuViewProps) {
   // Follow a live language switch; `t` reads the active locale at call time.
   useSyncExternalStore(
     (onChange) => ctx.locale.subscribe(onChange),
@@ -171,10 +173,9 @@ export function GomokuView({ ctx, t }: GomokuViewProps) {
   const { game, settings } = useSyncExternalStore(subscribe, getSnapshot)
   // The intersection under the pointer/focus, for the coordinate chip.
   const [hovered, setHovered] = useState<{ row: number; col: number } | null>(null)
-  // Publish the host's active appearance on the page root so the native bits
-  // of the page (scrollbars, focus carets) follow the same palette.
-  const rootRef = useRef<HTMLDivElement>(null)
-  const scheme = useColorScheme(rootRef)
+  // Follow the framework theme hook so native bits of the page (scrollbars,
+  // focus carets) follow the same palette.
+  const scheme = useTheme(snapshot => snapshot.active.colorScheme)
 
   // The catalog is needed the moment a game starts; the settings page also
   // calls this (idempotent once loaded).
@@ -212,7 +213,6 @@ export function GomokuView({ ctx, t }: GomokuViewProps) {
   return (
     <div
       className={css.view}
-      ref={rootRef}
       data-gomoku-theme={scheme}
       style={{ colorScheme: scheme }}
     >

@@ -61,6 +61,16 @@ describe('DSH host integration', () => {
     ctx = new Context()
     adapter = new TestAdapter()
     await ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 }).await()
+    // WebServer now delegates credential decisions to an authorization
+    // listener. These integration tests run without a DSH profile, so admit
+    // their same-process requests explicitly (production leaves auth required).
+    const peer = {
+      id: 'test-peer', ctx, principal: { kind: 'owner' as const },
+      signal: new AbortController().signal, interactions: 'answer' as const,
+      dispose: async () => {},
+    }
+    ctx.on('webserver/authorize', (_request, policy) =>
+      policy === 'required' ? { kind: 'allow' as const, peer: peer as never } : undefined, { global: true })
     await ctx.plugin(LlmRuntime).await()
     ctx.llm.registerAdapter(['test', 'unavailable'], adapter)
     plugin = ctx.plugin(gomoku, {})
@@ -212,5 +222,19 @@ describe('DSH host integration', () => {
     const missing = await post(base, { ...body, jevApiKey: '' })
     expect(missing.status).toBe(400)
     expect(upstream).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not serve gomoku routes without an authenticated DSH peer', async () => {
+    const bare = new Context()
+    try {
+      await bare.plugin(WebServer, { host: '127.0.0.1', port: 0 }).await()
+      await bare.plugin(LlmRuntime).await()
+      await bare.plugin(gomoku, {}).await()
+      const response = await fetch(`http://127.0.0.1:${bare.webServer.port}${gomoku.GOMOKU_PATH}/prompt`)
+      expect(response.status).toBe(503)
+      expect(await response.text()).toBe('authentication unavailable')
+    } finally {
+      await bare.fiber.dispose()
+    }
   })
 })

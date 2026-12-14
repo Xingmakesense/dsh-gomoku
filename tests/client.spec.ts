@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { createElement, type ReactElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { apply, inject } from '../src/client/index.ts'
 
 interface RegisteredTab {
@@ -35,6 +37,10 @@ function fakeContext(): {
   }
   const ctx = {
     locale,
+    theme: {
+      getTheme: () => ({ active: { colorScheme: 'dark' } }),
+    },
+    on: () => () => {},
     slots: {
       inject(key: string, callback: () => () => void) {
         waits.push(key)
@@ -61,8 +67,8 @@ function fakeContext(): {
 }
 
 describe('gomoku client entry', () => {
-  it('waits for the locale, slot and Better Sidebar services', () => {
-    expect(inject).toEqual(['locale', 'slots', 'betterSidebar'])
+  it('waits for the locale, slot, Better Sidebar and theme services', () => {
+    expect(inject).toEqual(['locale', 'slots', 'betterSidebar', 'theme'])
   })
 
   it('registers the settings section plus its navigation icon', () => {
@@ -94,5 +100,18 @@ describe('gomoku client entry', () => {
     expect(tab.description()).toBe('tab.description')
     expect(tab.icon(16)).toBeTruthy()
     expect(typeof tab.component).toBe('function')
+  })
+
+  it('passes a useTheme selector hook backed by the theme service to the board tab', () => {
+    const { ctx, tabs } = fakeContext()
+    apply(ctx as never)
+    const { component } = tabs[0]!
+    const element = component({ ctx }) as ReactElement<{
+      useTheme: (selector: (snapshot: { active: { colorScheme: string } }) => string) => string
+    }>
+    function Probe({ useTheme }: { useTheme: typeof element.props.useTheme }) {
+      return createElement('span', null, useTheme(snapshot => snapshot.active.colorScheme))
+    }
+    expect(renderToStaticMarkup(createElement(Probe, { useTheme: element.props.useTheme }))).toBe('<span>dark</span>')
   })
 })

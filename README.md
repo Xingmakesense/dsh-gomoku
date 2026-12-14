@@ -20,7 +20,7 @@
 
 ## 主要功能
 
-- **Better Sidebar 页面入口**：客户端半部通过 `ctx.betterSidebar.registerTab` 注册「五子棋」页面，从 Better Sidebar 的 + 菜单即可打开；插件依赖 `dsh-better-sidebar` 0.32.1 及以上版本。棋盘页只保留棋盘与开局控制。
+- **Better Sidebar 页面入口**：客户端半部通过 `ctx.betterSidebar.registerTab` 注册「五子棋」页面，从 Better Sidebar 的 + 菜单即可打开；插件依赖 `dsh-better-sidebar` 0.35.1 及以上版本。棋盘页只保留棋盘与开局控制。
 - **独立的设置页**：模型、思考强度、系统提示词与 Jev 凭据都在「设置 → 五子棋」中调整，同时可查看当前对局的思考记录；选择自动保存（Jev Key 仅保留在页面内存），对局中修改下一手生效。
 - **主题化坐标提示**：悬停或聚焦棋盘交叉点时显示「行 · 列」浮层，替代浏览器原生 title；棋盘区域之外不再有原生 tooltip。
 - **自绘的模型选择器**：模型下拉不再使用浏览器原生 `<select>`——它的弹出列表由系统绘制，深色外观下会变成白底浅字。现在触发器与弹层都由插件绘制，配色全部取自宿主的 `--dsw-alias-*` 设计令牌：深色与浅色外观都清晰可读，选中项带勾选标记、分组标题按 provider 排列。键盘可用（↑/↓、Home/End 移动，Enter 或空格选中，Esc 关闭），弹层按视口定位、空间不足时自动向上翻转，不会被设置页的滚动区域裁剪。弹层挂在 `document.body` 上渲染：设置外壳带 transform 动画时，普通的定位于弹层会被推离触发器几百像素，挂载到 body 后再也不受外壳坐标系影响。
@@ -44,7 +44,7 @@
 
 支持三种安装方式，均**无需本地构建**（构建产物 `lib/` 已提交进仓库，且不设 `prepare`/`prepack` 脚本）。DSH 的标准插件安装机制是「组合包 → profile」：插件包在 `package.json` 中声明 `dsh.bundle` 并附带 patch 文件（`cordis.patch.yml`），用户用 `dsh plugin` 把它安装进任意 profile。
 
-棋盘页面注册在 Better Sidebar 的标签服务里，因此使用前还需安装 [`dsh-better-sidebar`](https://github.com/omdsh-dev/DSH-better-sidebar) 0.32.1 或更高版本：
+棋盘页面注册在 Better Sidebar 的标签服务里，因此使用前还需安装 [`dsh-better-sidebar`](https://github.com/omdsh-dev/DSH-better-sidebar) 0.35.1 或更高版本：
 
 ```sh
 dsh plugin --profile demo add dsh-better-sidebar
@@ -57,7 +57,7 @@ dsh plugin --profile demo add dsh-better-sidebar
 dsh plugin --profile demo add @xingmakesense/dsh-gomoku
 ```
 
-若 npm 上尚未发布 0.0.6 版本，请改用下面的 GitHub 源码安装：本仓库已提交完整源码与构建产物，安装时无需构建。
+若 npm 上尚未发布 0.0.12 版本，请改用下面的 GitHub 源码安装：本仓库已提交完整源码与构建产物，安装时无需构建。
 
 
 ### 方式二：GitHub 源码安装
@@ -74,10 +74,12 @@ dsh plugin --profile demo add github:Xingmakesense/dsh-gomoku
 dsh plugin --profile demo add .
 # 从 tarball 安装（tarball 由 pnpm pack 生成，文件名形如 xingmakesense-dsh-gomoku-<版本>.tgz）
 pnpm pack
-dsh plugin --profile demo add ./xingmakesense-dsh-gomoku-0.0.6.tgz
+dsh plugin --profile demo add ./xingmakesense-dsh-gomoku-0.0.12.tgz
 ```
 
-以上方式都直接使用仓库内提交的预构建产物（`lib/`），安装时不需要执行构建脚本——从 git 安装也无需在 profile 的 `pnpm-workspace.yaml` 里配置 `allowBuilds`。当前版本适配 dsh **0.2.2-rc.3**（`@deepseek-ai/cordis` 4.1.0），需要 Web profile（如内置的 `web` profile）与 `dsh-better-sidebar` 0.32.1+。插件使用新版 `dsh.client` 声明、Better Sidebar 的标签服务，以及统一的 `@deepseek-ai/cordis` / `@deepseek-ai/schemastery` 接口；不再兼容旧的 `0.1.x` 客户端运行时。开发依赖固定为本次验证的宿主版本，升级 dsh 后应重新执行兼容性检查。
+以上方式都直接使用仓库内提交的预构建产物（`lib/`），安装时不需要执行构建脚本——从 git 安装也无需在 profile 的 `pnpm-workspace.yaml` 里配置 `allowBuilds`。当前验证基线为 DSH **0.3.0-rc.2**、`@deepseek-ai/cordis` 4.2.0、`@deepseek-ai/schemastery` 3.20.x、React / ReactDOM 19.3.1（`@types/react` / `@types/react-dom` ~19.3），需要 Web profile（如内置的 `web` profile）与 `dsh-better-sidebar` 0.35.1。客户端使用推荐的 `@deepseek-ai/.../client` 导出与新版 Slot 标准 props（`useTheme` 等）；棋盘页不属于 DSH Slot，插件按其 `TabComponentProps` 边界从公开 `ctx.theme` 服务适配 `useTheme`。
+
+本包已移除 DSH 版本门禁：不再声明旧的 `dsh.engines.dsh` 字段，也不再把 `@deepseek-ai/dsh-*` 写进 `peerDependencies`，因此 DSH 不会在加载前按这些范围拒绝插件。版本兼容改为验证基线而非启动门禁：类型检查与测试所用的 DSH 包固定在 `devDependencies` 的 `0.3.0-rc.2`（含 theme、responsive、client-store 类型依赖）；升级 DSH 后必须重新核对并更新这些固定版本，再重跑验证。非门禁的 `@deepseek-ai/cordis`、`dsh-better-sidebar`、React 等 peer 依赖保留并升级到对应兼容版本。
 
 首次使用 `dsh plugin` 会初始化该 profile（`@deepseek-ai/dsh-base` 作为第一个组合包）；安装后先用 `--dump-config` 验证层，再启动：
 
@@ -98,7 +100,7 @@ Key 只在当前页面内存中保留：切换标签不丢失，刷新或关闭�
 
 ## 本机开发与验证
 
-使用 Node.js 22.18+（或支持原生 TypeScript 类型擦除的更新版本）和 pnpm：
+使用支持原生 TypeScript 类型擦除的 Node.js（DSH 0.3.0-rc.2 的 `engines.node` 为 `^24.22.3 || >=26.13.1`）和 pnpm 12：
 
 ```sh
 pnpm install
@@ -109,12 +111,16 @@ pnpm test:store
 pnpm pack
 ```
 
-`pnpm test` 包含真实 Cordis、WebServer 和 LLM 服务的集成测试：在回环地址启动临时服务，验证模型列表、落子流、原生思考强度列表与回退、配置默认值和卸载清理；模型传输由测试替身提供，不调用付费模型。`test:store` 验证暂停、重试与黑白两方的独立设置。
+`pnpm test` 包含真实 Cordis、WebServer 和 LLM 服务的集成测试：在回环地址启动临时服务，验证模型列表、落子流、原生思考强度列表与回退、配置默认值和卸载清理；模型传输由测试替身提供，不调用付费模型。新版 WebServer 默认要求已认证请求，集成测试通过 `webserver/authorize` 的授权测试桩提供测试 Peer；真实 Cookie/Token 认证链路未在此测试中覆盖，生产路由保持 `auth: 'required'`。`pnpm test:store` 验证暂停、重试与黑白两方的独立设置。
+
+提交前门禁：`pnpm install`、`pnpm typecheck`、`pnpm test`、`pnpm test:store`、`pnpm build` 全部通过，并提交重建后的 `lib/index.js`、`lib/client.js`、`lib/client.js.map` 与 `lib/types/`；不要只改源码而漏提交构建产物。
+
+上游 peer 声明提示：`dsh-better-sidebar@0.35.1` 的元数据仍把 `react` / `react-dom` peer 写为 `^18.2.0`，而 DSH 0.3.0-rc.2 实际提供 React 19.3.1；其自动拉入的部分传递 DSH peer 也会解析到 `0.3.0-rc.1`。本仓库显式安装的编译/测试 DSH 包均为 `0.3.0-rc.2`；`pnpm peers check` 会显示这些上游告警，但 `typecheck`、测试与构建均通过。
 
 将本次构建安装到本机 Web profile：
 
 ```sh
-dsh plugin --profile web add ./xingmakesense-dsh-gomoku-0.0.6.tgz
+dsh plugin --profile web add ./xingmakesense-dsh-gomoku-0.0.12.tgz
 dsh --profile web
 ```
 

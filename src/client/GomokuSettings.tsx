@@ -9,7 +9,11 @@
  * memory). The page updates live while a game is running.
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+// Type-only: the standard `useTheme` and responsive/document hooks on a Slot.
+import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
+import type {} from '@deepseek-ai/dsh-client-ui-responsive/client'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { GomokuT } from './i18n.ts'
 import { type Thinking } from './game.ts'
 import {
@@ -20,10 +24,10 @@ import css from './Gomoku.module.css'
 import { JEV_PROVIDER } from '../jev-shared.ts'
 import { JevKeyEditor } from './JevKeyEditor.tsx'
 import { Dropdown } from './Dropdown.tsx'
-import { useColorScheme, type ColorScheme } from './theme.ts'
+import { type ColorScheme } from './theme.ts'
 
-/** Props of the settings page: the locale seat plus the settings shell's close. */
-export type GomokuSettingsProps = PropsLocale<'gomoku'> & { close: () => void }
+/** Props of the settings page: the framework seat, translated locale and settings close. */
+export type GomokuSettingsProps = PropsRuntime<'settings.section'> & PropsLocale<'gomoku'>
 
 /** Compact token count: 940 → "940", 1234 → "1.2k". */
 function formatTokens(count: number): string {
@@ -342,17 +346,16 @@ function SideSettings({
 }
 
 /** The settings page body. */
-export function GomokuSettings({ t }: GomokuSettingsProps) {
+export function GomokuSettings({ t, useTheme }: GomokuSettingsProps) {
   const { game, settings } = useSyncExternalStore(subscribe, getSnapshot)
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set())
   const [resetDone, setResetDone] = useState(false)
   const [logCleared, setLogCleared] = useState(false)
   const resetTimer = useRef<number | undefined>(undefined)
   const logTimer = useRef<number | undefined>(undefined)
-  // Publish the host's active appearance on this page's root so native chrome
-  // (scrollbars, carets, the OS-drawn parts of inputs) matches the palette.
-  const rootRef = useRef<HTMLDivElement>(null)
-  const scheme = useColorScheme(rootRef)
+  // Follow the framework theme prop so native chrome (scrollbars, carets, the
+  // OS-drawn parts of inputs) matches the palette.
+  const scheme = useTheme(snapshot => snapshot.active.colorScheme)
 
   useEffect(() => { loadModels() }, [])
   useEffect(() => () => {
@@ -388,7 +391,6 @@ export function GomokuSettings({ t }: GomokuSettingsProps) {
   return (
     <div
       className={css.settings}
-      ref={rootRef}
       data-gomoku-theme={scheme}
       style={{ colorScheme: scheme }}
     >

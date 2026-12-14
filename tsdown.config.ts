@@ -19,8 +19,8 @@ const PLUGIN_ID = '@xingmakesense/dsh-gomoku'
 /** Shared browser platform modules the shell seeds into the frozen module table. */
 const PLATFORM_MODULES = [
   'react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@deepseek-ai/cordis',
-  '@deepseek-ai/dsh-client-ui-slots',
-  '@deepseek-ai/dsh-client-ui-primitives',
+  '@deepseek-ai/dsh-client-ui-slots/client',
+  '@deepseek-ai/dsh-client-ui-primitives/client',
 ] as const
 
 /** Virtual-id wrapper keeping module CSS away from tsdown's own css pipeline. */
@@ -38,6 +38,9 @@ const nodeHalf: UserConfig = {
   fixedExtension: false,
   dts: false,
   clean: false,
+  // The host supplies DSH runtime packages. Keep them external even though
+  // they are dev-only (the manifest no longer declares gate peer ranges).
+  deps: { neverBundle: [/^@deepseek-ai\//] },
 }
 
 /**
@@ -54,9 +57,11 @@ const client: UserConfig = {
   dts: false,
   sourcemap: true,
   clean: false,
-  external: [...PLATFORM_MODULES],
-  // No opinion for table entries (external wins above); bundle everything else.
-  noExternal: (id: string) => PLATFORM_MODULES.includes(id as (typeof PLATFORM_MODULES)[number]) ? undefined : true,
+  deps: {
+    neverBundle: [...PLATFORM_MODULES],
+    // No opinion for table entries (neverBundle wins above); bundle everything else.
+    alwaysBundle: (id: string) => PLATFORM_MODULES.includes(id as (typeof PLATFORM_MODULES)[number]) ? undefined : true,
+  },
   plugins: [{
     // Bundle purity gate (mirror of the module-edge rules): platform seed
     // entries stay external, every other @deepseek-ai value import is a
