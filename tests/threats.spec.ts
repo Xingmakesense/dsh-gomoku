@@ -142,4 +142,21 @@ describe('move message threat block', () => {
     expect(text).toContain('对方（白）活三')
     expect(text).toContain('(7,4)')
   })
+
+  it('matches exact simulation semantics on dense mid-game positions with gaps and edges', () => {
+    // Broken three with edge proximity + vertical four + diagonal three.
+    const board = boardOf([
+      [0, 0, BLACK], [0, 1, BLACK], [0, 3, BLACK],
+      [7, 4, WHITE], [7, 5, WHITE], [7, 6, WHITE],
+      [4, 10, BLACK], [5, 10, BLACK], [6, 10, BLACK], [8, 10, BLACK],
+      [10, 4, WHITE], [11, 5, WHITE], [13, 7, WHITE],
+    ])
+    const report = analyzeThreats(board, 'black')
+    // Black immediately wins vertically at (7,10).
+    expect(report.self.five.map(p => `${p.row},${p.col}`)).toEqual(['7,10'])
+    // White has straight open three along row 7 → ends (7,3) and (7,7).
+    expect(pointsOf(report, 'row').sort()).toEqual(['7,3', '7,7'])
+    // White has gapped diagonal three at (10,4),(11,5),(13,7) → (12,6) creates open four.
+    expect(pointsOf(report, 'diagDown')).toContain('12,6')
+  })
 })

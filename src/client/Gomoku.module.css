@@ -10,39 +10,39 @@
 .view,
 .settings,
 .menu {
-  --border: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3));
-  --border-soft: var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
-  --panel-bg: var(--dsw-alias-bg-module-platform, rgba(128, 128, 128, 0.06));
-  --well-bg: var(--dsw-alias-bg-layer-1, rgba(128, 128, 128, 0.07));
-  --interactive-hover: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.12));
-  --interactive-active: var(--dsw-alias-interactive-bg-active, rgba(128, 128, 128, 0.2));
-  --label-primary: var(--dsw-alias-label-primary, inherit);
-  --label-secondary: var(--dsw-alias-label-secondary, rgba(128, 128, 128, 0.78));
-  --label-tertiary: var(--dsw-alias-label-tertiary, rgba(128, 128, 128, 0.58));
-  --error: var(--dsw-alias-state-error-primary, #e05252);
-  --success: var(--dsw-alias-state-success-primary, #4caf50);
+  --dsh-gomoku-border: var(--dsw-alias-border-l2, rgba(128, 128, 128, 0.3));
+  --dsh-gomoku-border-soft: var(--dsw-alias-border-l1, rgba(128, 128, 128, 0.16));
+  --dsh-gomoku-panel-bg: var(--dsw-alias-bg-module-platform, rgba(128, 128, 128, 0.06));
+  --dsh-gomoku-well-bg: var(--dsw-alias-bg-layer-1, rgba(128, 128, 128, 0.07));
+  --dsh-gomoku-interactive-hover: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.12));
+  --dsh-gomoku-interactive-active: var(--dsw-alias-interactive-bg-active, rgba(128, 128, 128, 0.2));
+  --dsh-gomoku-label-primary: var(--dsw-alias-label-primary, inherit);
+  --dsh-gomoku-label-secondary: var(--dsw-alias-label-secondary, rgba(128, 128, 128, 0.78));
+  --dsh-gomoku-label-tertiary: var(--dsw-alias-label-tertiary, rgba(128, 128, 128, 0.58));
+  --dsh-gomoku-error: var(--dsw-alias-state-error-primary, #e05252);
+  --dsh-gomoku-success: var(--dsw-alias-state-success-primary, #4caf50);
   /* Floating surfaces (the model menu): the design system's elevated layer,
      the same surface the host uses for dialogs and floating panes. Canvas is
      the system-colour fallback, keyed off the color-scheme the menu carries. */
-  --popup-bg: var(--dsw-alias-bg-layer-2, Canvas);
-  --popup-shadow: var(--dsw-elevation-prominent, 0 12px 32px rgba(0, 0, 0, 0.28));
+  --dsh-gomoku-popup-bg: var(--dsw-alias-bg-layer-2, Canvas);
+  --dsh-gomoku-popup-shadow: var(--dsw-elevation-prominent, 0 12px 32px rgba(0, 0, 0, 0.28));
 
   /* Board: warm amber wood family (fixed, physical object). */
-  --wood-base: oklch(0.74 0.1 78);
-  --grid-ink: oklch(0.32 0.04 55 / 0.6);
-  --hoshi-ink: oklch(0.3 0.04 50 / 0.72);
-  --stone-black-rim: oklch(0.45 0.02 65);
-  --stone-black-core: oklch(0.16 0.01 60);
-  --stone-white-rim: oklch(0.99 0.005 90);
-  --stone-white-core: oklch(0.86 0.015 80);
+  --dsh-gomoku-wood-base: oklch(0.74 0.1 78);
+  --dsh-gomoku-grid-ink: oklch(0.32 0.04 55 / 0.6);
+  --dsh-gomoku-hoshi-ink: oklch(0.3 0.04 50 / 0.72);
+  --dsh-gomoku-stone-black-rim: oklch(0.45 0.02 65);
+  --dsh-gomoku-stone-black-core: oklch(0.16 0.01 60);
+  --dsh-gomoku-stone-white-rim: oklch(0.99 0.005 90);
+  --dsh-gomoku-stone-white-core: oklch(0.86 0.015 80);
 
   /* Accent family: amber for state/selection, cinnabar for the last move. */
-  --accent: oklch(0.72 0.12 72);
-  --accent-soft: oklch(0.72 0.12 72 / 0.22);
-  --cinnabar: oklch(0.55 0.17 30);
+  --dsh-gomoku-accent: oklch(0.72 0.12 72);
+  --dsh-gomoku-accent-soft: oklch(0.72 0.12 72 / 0.22);
+  --dsh-gomoku-cinnabar: oklch(0.55 0.17 30);
 
   /* Serif voice for the status line and headings. */
-  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, "Times New Roman", serif;
+  --dsh-gomoku-serif: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, "Times New Roman", serif;
 }
 
 /* The board page: one column inside the sidebar tab; never scrolls sideways. */
@@ -73,17 +73,17 @@
 
 .settingsTitle {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--dsh-gomoku-serif);
   font-size: 18px;
   font-weight: 600;
-  color: var(--label-primary);
+  color: var(--dsh-gomoku-label-primary);
 }
 
 .settingsIntro {
   margin: -8px 0 0;
   font-size: 12px;
   line-height: 1.6;
-  color: var(--label-secondary);
+  color: var(--dsh-gomoku-label-secondary);
 }
 
 /* One column, always: the settings shell hands the page a single column of
@@ -101,17 +101,17 @@
   gap: 12px;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid var(--border);
+  border: 1px solid var(--dsh-gomoku-border);
   border-radius: 12px;
   padding: 14px;
-  background: var(--panel-bg);
+  background: var(--dsh-gomoku-panel-bg);
 }
 
 .settingsCardTitle {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: var(--serif);
+  font-family: var(--dsh-gomoku-serif);
   font-size: 14px;
   font-weight: 600;
 }
@@ -122,15 +122,15 @@
   gap: 10px;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid var(--border);
+  border: 1px solid var(--dsh-gomoku-border);
   border-radius: 12px;
   padding: 14px;
-  background: var(--panel-bg);
+  background: var(--dsh-gomoku-panel-bg);
 }
 
 .settingsHeading {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--dsh-gomoku-serif);
   font-size: 14px;
   font-weight: 600;
 }
@@ -139,7 +139,7 @@
   margin: 0;
   font-size: 11px;
   line-height: 1.5;
-  color: var(--label-tertiary);
+  color: var(--dsh-gomoku-label-tertiary);
 }
 
 .settingsFooter {
@@ -150,7 +150,7 @@
 
 .settingsHint {
   font-size: 11px;
-  color: var(--label-tertiary);
+  color: var(--dsh-gomoku-label-tertiary);
   text-align: center;
 }
 
@@ -163,12 +163,12 @@
 }
 
 .titleStoneBlack {
-  background: radial-gradient(circle at 35% 30%, var(--stone-black-rim), var(--stone-black-core) 75%);
+  background: radial-gradient(circle at 35% 30%, var(--dsh-gomoku-stone-black-rim), var(--dsh-gomoku-stone-black-core) 75%);
   box-shadow: 0 1px 1px oklch(0.15 0.02 50 / 0.5);
 }
 
 .titleStoneWhite {
-  background: radial-gradient(circle at 35% 30%, var(--stone-white-rim), var(--stone-white-core) 75%);
+  background: radial-gradient(circle at 35% 30%, var(--dsh-gomoku-stone-white-rim), var(--dsh-gomoku-stone-white-core) 75%);
   box-shadow: 0 1px 1px oklch(0.3 0.03 55 / 0.4);
 }
 
@@ -181,7 +181,7 @@
 
 .label {
   font-size: 12px;
-  color: var(--label-tertiary);
+  color: var(--dsh-gomoku-label-tertiary);
 }
 
 /* Joined-pill segmented control; the active segment gets the amber fill. */
@@ -190,9 +190,9 @@
   align-items: center;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--dsh-gomoku-border);
   border-radius: 999px;
-  background: var(--panel-bg);
+  background: var(--dsh-gomoku-panel-bg);
 }
 
 .segButton {
@@ -202,18 +202,18 @@
   font-size: 12px;
   border-radius: 999px;
   cursor: pointer;
-  color: var(--label-secondary);
+  color: var(--dsh-gomoku-label-secondary);
   transition: background-color 160ms ease, color 160ms ease;
 }
 
 .segButton:hover:not(:disabled) {
-  background: var(--interactive-hover);
-  color: var(--label-primary);
+  background: var(--dsh-gomoku-interactive-hover);
+  color: var(--dsh-gomoku-label-primary);
 }
 
 .segActive {
-  background: var(--accent-soft);
-  color: var(--label-primary);
+  background: var(--dsh-gomoku-accent-soft);
+  color: var(--dsh-gomoku-label-primary);
   font-weight: 600;
 }
 
@@ -221,7 +221,7 @@
   font-size: 12px;
   padding: 5px 8px;
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--dsh-gomoku-border);
   background: transparent;
   color: inherit;
   width: 100%;
@@ -245,12 +245,12 @@
 }
 
 .jevKey input:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--dsh-gomoku-accent);
   outline-offset: 2px;
 }
 
 .jevKey input[aria-invalid="true"] {
-  border-color: var(--error);
+  border-color: var(--dsh-gomoku-error);
 }
 
 .jevKey button:disabled {
@@ -260,15 +260,15 @@
 
 .jevError {
   font-size: 12px;
-  color: var(--error);
+  color: var(--dsh-gomoku-error);
 }
 
 /* Capsule action buttons (new game / pause / restore). */
 .ghost {
-  border: 1px solid var(--border);
+  border: 1px solid var(--dsh-gomoku-border);
   border-radius: 999px;
   background: transparent;
-  color: var(--label-secondary);
+  color: var(--dsh-gomoku-label-secondary);
   font-size: 12px;
   padding: 4px 12px;
   cursor: pointer;
@@ -276,16 +276,16 @@
 }
 
 .ghost:hover:not(:disabled) {
-  background: var(--interactive-hover);
-  color: var(--label-primary);
+  background: var(--dsh-gomoku-interactive-hover);
+  color: var(--dsh-gomoku-label-primary);
 }
 
 /* Amber primary: the prompt save action. */
 .primary {
-  border: 1px solid var(--accent);
+  border: 1px solid var(--dsh-gomoku-accent);
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--label-primary);
+  background: var(--dsh-gomoku-accent-soft);
+  color: var(--dsh-gomoku-label-primary);
   font-size: 12px;
   font-weight: 600;
   padding: 4px 14px;
@@ -294,7 +294,7 @@
 }
 
 .primary:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--accent) 32%, transparent);
+  background: color-mix(in oklab, var(--dsh-gomoku-accent) 32%, transparent);
 }
 
 /* Below-the-board action buttons: icon + label capsules. */
@@ -305,9 +305,9 @@
   height: 30px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--panel-bg);
-  color: var(--label-primary);
+  border: 1px solid var(--dsh-gomoku-border);
+  background: var(--dsh-gomoku-panel-bg);
+  color: var(--dsh-gomoku-label-primary);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -315,12 +315,12 @@
 }
 
 .action:hover:not(:disabled) {
-  background: var(--interactive-hover);
+  background: var(--dsh-gomoku-interactive-hover);
   border-color: var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.45));
 }
 
 .action:active:not(:disabled) {
-  background: var(--interactive-active);
+  background: var(--dsh-gomoku-interactive-active);
 }
 
 .action:disabled {
@@ -330,12 +330,12 @@
 
 /* Paused: the resume button turns amber. */
 .actionPaused {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--dsh-gomoku-accent);
+  background: var(--dsh-gomoku-accent-soft);
 }
 
 .actionPaused:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--accent) 32%, transparent);
+  background: color-mix(in oklab, var(--dsh-gomoku-accent) 32%, transparent);
 }
 
 .actionIcon {
@@ -353,14 +353,14 @@
 
 /* The status voice: serif, quiet. */
 .status {
-  font-family: var(--serif);
+  font-family: var(--dsh-gomoku-serif);
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
 .statusError {
-  color: var(--error);
+  color: var(--dsh-gomoku-error);
 }
 
 /* State dot: stone color for the side to move, amber for paused/thinking,
@@ -373,24 +373,24 @@
 }
 
 .dotBlack {
-  background: radial-gradient(circle at 35% 30%, var(--stone-black-rim), var(--stone-black-core) 75%);
+  background: radial-gradient(circle at 35% 30%, var(--dsh-gomoku-stone-black-rim), var(--dsh-gomoku-stone-black-core) 75%);
 }
 
 .dotWhite {
-  background: radial-gradient(circle at 35% 30%, var(--stone-white-rim), var(--stone-white-core) 75%);
+  background: radial-gradient(circle at 35% 30%, var(--dsh-gomoku-stone-white-rim), var(--dsh-gomoku-stone-white-core) 75%);
   border: 1px solid oklch(0.5 0.03 60 / 0.4);
 }
 
 .dotAmber {
-  background: var(--accent);
+  background: var(--dsh-gomoku-accent);
 }
 
 .dotError {
-  background: var(--error);
+  background: var(--dsh-gomoku-error);
 }
 
 .dotNeutral {
-  background: var(--label-tertiary);
+  background: var(--dsh-gomoku-label-tertiary);
 }
 
 .dotPulse {
@@ -403,10 +403,10 @@
 }
 
 .retry {
-  border: 1px solid var(--error);
+  border: 1px solid var(--dsh-gomoku-error);
   border-radius: 999px;
-  background: color-mix(in oklab, var(--error) 12%, transparent);
-  color: var(--error);
+  background: color-mix(in oklab, var(--dsh-gomoku-error) 12%, transparent);
+  color: var(--dsh-gomoku-error);
   font-size: 12px;
   padding: 2px 12px;
   cursor: pointer;
@@ -414,12 +414,12 @@
 }
 
 .retry:hover {
-  background: color-mix(in oklab, var(--error) 24%, transparent);
+  background: color-mix(in oklab, var(--dsh-gomoku-error) 24%, transparent);
 }
 
 .hint {
   font-size: 11px;
-  color: var(--label-tertiary);
+  color: var(--dsh-gomoku-label-tertiary);
   min-height: 14px;
   text-align: center;
 }
@@ -449,6 +449,201 @@
   flex-wrap: wrap;
 }
 
+/* ── Black / White player roster above the board ──────────────────────────── */
+.playersRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.playerCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--dsh-gomoku-border);
+  border-radius: 10px;
+  background: var(--dsh-gomoku-panel-bg);
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.playerCardActive {
+  border-color: var(--dsh-gomoku-accent);
+  background: color-mix(in oklab, var(--dsh-gomoku-accent) 10%, var(--dsh-gomoku-panel-bg));
+}
+
+.playerCardHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.playerSide {
+  font-family: var(--dsh-gomoku-serif);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsh-gomoku-label-primary);
+  white-space: nowrap;
+}
+
+.playerRole {
+  margin-left: auto;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--dsh-gomoku-accent-soft);
+  color: var(--dsh-gomoku-label-primary);
+  white-space: nowrap;
+  flex: none;
+}
+
+.playerRoleHuman {
+  background: var(--dsh-gomoku-well-bg);
+  color: var(--dsh-gomoku-label-secondary);
+}
+
+.playerPrimary {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsh-gomoku-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.playerSecondary {
+  font-size: 10.5px;
+  color: var(--dsh-gomoku-label-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Local threat-hint service toggles below the playing controls ─────────── */
+.threatBar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 520px;
+  margin: 2px auto 0;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--dsh-gomoku-border);
+  border-radius: 10px;
+  background: var(--dsh-gomoku-panel-bg);
+}
+
+.threatHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.threatTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsh-gomoku-label-primary);
+}
+
+.threatDesc {
+  font-size: 10.5px;
+  color: var(--dsh-gomoku-label-tertiary);
+}
+
+.threatSwitches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.threatSwitch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--dsh-gomoku-border-soft);
+  border-radius: 8px;
+  background: var(--dsh-gomoku-well-bg);
+  color: var(--dsh-gomoku-label-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.threatSwitch:hover {
+  background: var(--dsh-gomoku-interactive-hover);
+  color: var(--dsh-gomoku-label-primary);
+}
+
+.threatSwitchOn {
+  border-color: color-mix(in oklab, var(--dsh-gomoku-accent) 55%, var(--dsh-gomoku-border));
+  color: var(--dsh-gomoku-label-primary);
+}
+
+.threatSwitchLabel {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.threatSwitchState {
+  font-size: 10.5px;
+  color: var(--dsh-gomoku-label-tertiary);
+  min-width: 18px;
+  text-align: right;
+  flex: none;
+}
+
+.threatSwitchOn .threatSwitchState {
+  color: var(--dsh-gomoku-label-secondary);
+  font-weight: 600;
+}
+
+.switchTrack {
+  position: relative;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--dsh-gomoku-border);
+  flex: none;
+  transition: background-color 160ms ease;
+}
+
+.switchTrackOn {
+  background: var(--dsh-gomoku-accent);
+}
+
+.switchThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: oklch(0.99 0.005 90);
+  box-shadow: 0 1px 2px oklch(0.15 0.02 50 / 0.35);
+  transition: transform 160ms ease;
+}
+
+.switchTrackOn .switchThumb {
+  transform: translateX(12px);
+}
+
 /* 15×15 intersections: one line per row/column center, so the outer lines
    sit at the outermost intersections (the board frame) and every stone
    lands exactly on a crossing. The wood is layered: base amber, vertical
@@ -463,13 +658,13 @@
   margin: 0 auto;
   border-radius: 12px;
   /* Tooltips may extend past the wood surface, so no clipping here. */
-  background-color: var(--wood-base);
+  background-color: var(--dsh-gomoku-wood-base);
   background-image:
     repeating-linear-gradient(90deg, oklch(0.66 0.09 70 / 0.14) 0 1px, transparent 1px 6px),
     radial-gradient(120% 60% at 50% 0%, oklch(0.86 0.08 80 / 0.35), transparent 60%),
     radial-gradient(130% 130% at 50% 50%, transparent 55%, oklch(0.45 0.06 55 / 0.3)),
-    linear-gradient(90deg, transparent calc(50% - 0.5px), var(--grid-ink) calc(50% - 0.5px), var(--grid-ink) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
-    linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--grid-ink) calc(50% - 0.5px), var(--grid-ink) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+    linear-gradient(90deg, transparent calc(50% - 0.5px), var(--dsh-gomoku-grid-ink) calc(50% - 0.5px), var(--dsh-gomoku-grid-ink) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--dsh-gomoku-grid-ink) calc(50% - 0.5px), var(--dsh-gomoku-grid-ink) calc(50% + 0.5px), transparent calc(50% + 0.5px));
   background-size: auto, auto, auto, calc(100% / 15) 100%, 100% calc(100% / 15);
   background-repeat: repeat, no-repeat, no-repeat, repeat-x, repeat-y;
   box-shadow:
@@ -529,14 +724,14 @@
 }
 
 .stoneBlack {
-  background: radial-gradient(circle at 35% 30%, var(--stone-black-rim), var(--stone-black-core) 75%);
+  background: radial-gradient(circle at 35% 30%, var(--dsh-gomoku-stone-black-rim), var(--dsh-gomoku-stone-black-core) 75%);
   box-shadow:
     0 1px 2px oklch(0.15 0.02 50 / 0.6),
     inset 0 1px 1px oklch(0.9 0.02 80 / 0.25);
 }
 
 .stoneWhite {
-  background: radial-gradient(circle at 35% 30%, var(--stone-white-rim), var(--stone-white-core) 75%);
+  background: radial-gradient(circle at 35% 30%, var(--dsh-gomoku-stone-white-rim), var(--dsh-gomoku-stone-white-core) 75%);
   box-shadow:
     0 1px 2px oklch(0.3 0.03 55 / 0.45),
     inset 0 -1px 1px oklch(0.5 0.03 60 / 0.35);
@@ -563,7 +758,7 @@
   width: 22%;
   height: 22%;
   border-radius: 50%;
-  background: var(--cinnabar);
+  background: var(--dsh-gomoku-cinnabar);
   box-shadow: 0 0 0 1px oklch(0.3 0.05 30 / 0.35);
 }
 
@@ -576,7 +771,7 @@
   height: 24%;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: var(--hoshi-ink);
+  background: var(--dsh-gomoku-hoshi-ink);
   pointer-events: none;
 }
 
@@ -593,16 +788,16 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--dsh-gomoku-border);
   border-radius: 10px;
   padding: 10px;
-  background: var(--well-bg);
+  background: var(--dsh-gomoku-well-bg);
 }
 
 .promptTitle {
   font-size: 12px;
   font-weight: 600;
-  color: var(--label-secondary);
+  color: var(--dsh-gomoku-label-secondary);
 }
 
 .promptTextarea {
@@ -613,8 +808,8 @@
   line-height: 1.5;
   padding: 8px;
   border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--well-bg);
+  border: 1px solid var(--dsh-gomoku-border);
+  background: var(--dsh-gomoku-well-bg);
   color: inherit;
   resize: vertical;
   transition: border-color 160ms ease;
@@ -629,17 +824,17 @@
 
 .flash {
   font-size: 12px;
-  color: var(--success);
+  color: var(--dsh-gomoku-success);
 }
 
 /* Reasoning log: hairline rows inside a quiet well. */
 .reasoningList {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
+  border: 1px solid var(--dsh-gomoku-border);
   border-radius: 10px;
   padding: 6px 10px;
-  background: var(--well-bg);
+  background: var(--dsh-gomoku-well-bg);
   max-height: 240px;
   overflow-y: auto;
 }
@@ -647,12 +842,12 @@
 .reasoningTitle {
   font-size: 12px;
   font-weight: 600;
-  color: var(--label-secondary);
+  color: var(--dsh-gomoku-label-secondary);
   padding: 4px 0 6px;
 }
 
 .reasoningItem + .reasoningItem {
-  border-top: 1px solid var(--border-soft);
+  border-top: 1px solid var(--dsh-gomoku-border-soft);
 }
 
 /* The entry header doubles as the expand/collapse toggle. */
@@ -675,7 +870,7 @@
 }
 
 .reasoningHeader:hover {
-  background: var(--interactive-hover);
+  background: var(--dsh-gomoku-interactive-hover);
 }
 
 .chevron {
@@ -700,12 +895,12 @@
   margin-left: 6px;
   font-size: 10.5px;
   font-weight: 400;
-  color: var(--label-tertiary);
+  color: var(--dsh-gomoku-label-tertiary);
   white-space: nowrap;
 }
 
 .errorText {
-  color: var(--error);
+  color: var(--dsh-gomoku-error);
   font-weight: 400;
 }
 
@@ -716,10 +911,10 @@
   white-space: pre-wrap;
   word-break: break-word;
   font-family: inherit;
-  color: var(--label-secondary);
+  color: var(--dsh-gomoku-label-secondary);
   padding: 8px;
   border-radius: 6px;
-  background: var(--well-bg);
+  background: var(--dsh-gomoku-well-bg);
 }
 
 /* Shared focus ring for every interactive control. */
@@ -728,11 +923,12 @@
 .primary:focus-visible,
 .retry:focus-visible,
 .segButton:focus-visible,
+.threatSwitch:focus-visible,
 .reasoningHeader:focus-visible,
 .select:focus-visible,
 .trigger:focus-visible,
 .promptTextarea:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--dsh-gomoku-accent);
   outline-offset: 2px;
 }
 
@@ -755,7 +951,10 @@
   .chevron,
   .select,
   .promptTextarea,
-  .preview {
+  .playerCard,
+  .threatSwitch,
+  .switchTrack,
+  .switchThumb {
     transition: none;
   }
 }
@@ -792,10 +991,10 @@
   height: 32px;
   padding: 0 8px;
   box-sizing: border-box;
-  border: 1px solid var(--border);
+  border: 1px solid var(--dsh-gomoku-border);
   border-radius: 8px;
-  background: var(--well-bg);
-  color: var(--label-primary);
+  background: var(--dsh-gomoku-well-bg);
+  color: var(--dsh-gomoku-label-primary);
   font-size: 12px;
   text-align: left;
   cursor: pointer;
@@ -804,11 +1003,11 @@
 
 .trigger:hover:not(:disabled) {
   border-color: var(--dsw-alias-border-l3, rgba(128, 128, 128, 0.45));
-  background: var(--interactive-hover);
+  background: var(--dsh-gomoku-interactive-hover);
 }
 
 .trigger[aria-expanded='true'] {
-  border-color: var(--accent);
+  border-color: var(--dsh-gomoku-accent);
 }
 
 .trigger:disabled {
@@ -825,12 +1024,12 @@
 }
 
 .triggerPlaceholder {
-  color: var(--label-tertiary);
+  color: var(--dsh-gomoku-label-tertiary);
 }
 
 .triggerChevron {
   flex: none;
-  color: var(--label-tertiary);
+  color: var(--dsh-gomoku-label-tertiary);
   font-size: 10px;
   transition: transform 160ms ease;
 }
@@ -848,18 +1047,18 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding: 4px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--dsh-gomoku-border);
   border-radius: 10px;
-  background: var(--popup-bg);
-  color: var(--label-primary);
-  box-shadow: var(--popup-shadow);
+  background: var(--dsh-gomoku-popup-bg);
+  color: var(--dsh-gomoku-label-primary);
+  box-shadow: var(--dsh-gomoku-popup-shadow);
   overscroll-behavior: contain;
 }
 
 .menuEmpty {
   padding: 8px;
   font-size: 12px;
-  color: var(--label-tertiary);
+  color: var(--dsh-gomoku-label-tertiary);
 }
 
 .menuGroup {
@@ -868,7 +1067,7 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--label-tertiary);
+  color: var(--dsh-gomoku-label-tertiary);
 }
 
 .menuOption {
@@ -883,7 +1082,7 @@
 }
 
 .menuOptionActive {
-  background: var(--interactive-hover);
+  background: var(--dsh-gomoku-interactive-hover);
 }
 
 .menuOptionSelected .menuOptionLabel {
@@ -901,15 +1100,15 @@
 .menuCheck {
   flex: none;
   font-size: 11px;
-  color: var(--accent);
+  color: var(--dsh-gomoku-accent);
 }
 
 /* Light appearance: the amber that reads as a warm highlight on the dark
    palette washes out on a white surface, so both roots deepen it one step.
    Each root publishes the scheme it resolved from the host (see theme.ts). */
-.view[data-gomoku-theme='light'],
-.settings[data-gomoku-theme='light'],
-.menu[data-gomoku-theme='light'] {
-  --accent: oklch(0.62 0.14 62);
-  --accent-soft: oklch(0.62 0.14 62 / 0.16);
+.view[data-dsh-gomoku-theme='light'],
+.settings[data-dsh-gomoku-theme='light'],
+.menu[data-dsh-gomoku-theme='light'] {
+  --dsh-gomoku-accent: oklch(0.62 0.14 62);
+  --dsh-gomoku-accent-soft: oklch(0.62 0.14 62 / 0.16);
 }

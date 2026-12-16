@@ -172,6 +172,18 @@ describe('validateMoveRequest', () => {
     expect(() => validateMoveRequest({ provider: 'p', model: 'm', side: 'black', board: emptyBoard(), system: 3 }))
       .toThrow(/system/)
   })
+
+  it('accepts optional boolean threatHint and rejects non-booleans', () => {
+    const board = emptyBoard()
+    expect(validateMoveRequest({ provider: 'p', model: 'm', side: 'black', board, threatHint: false }))
+      .toMatchObject({ threatHint: false })
+    expect(validateMoveRequest({ provider: 'p', model: 'm', side: 'black', board, threatHint: true }))
+      .toMatchObject({ threatHint: true })
+    expect(validateMoveRequest({ provider: 'p', model: 'm', side: 'black', board }))
+      .not.toHaveProperty('threatHint')
+    expect(() => validateMoveRequest({ provider: 'p', model: 'm', side: 'black', board, threatHint: 'yes' }))
+      .toThrow(/threatHint/)
+  })
 })
 
 describe('buildMoveUserMessage', () => {
@@ -206,6 +218,21 @@ describe('buildMoveUserMessage', () => {
     )
     const text = (message.content[0] as { type: 'text'; text: string }).text
     expect(text).not.toContain('# 候选选项')
+  })
+
+  it('omits threat hints and candidate options when threatHint is false', () => {
+    const board = emptyBoard()
+    board[7 * BOARD_SIZE + 5] = WHITE
+    board[7 * BOARD_SIZE + 6] = WHITE
+    board[7 * BOARD_SIZE + 8] = WHITE
+    const message = buildMoveUserMessage(
+      { provider: 'p', model: 'm', side: 'black', board, threatHint: false }, undefined, undefined,
+    )
+    const text = (message.content[0] as { type: 'text'; text: string }).text
+    expect(text).toContain('你执黑方')
+    expect(text).not.toContain('# 威胁提示')
+    expect(text).not.toContain('# 候选选项')
+    expect(text).not.toContain('封堵白活三')
   })
 
   it('appends corrective feedback on a retry', () => {

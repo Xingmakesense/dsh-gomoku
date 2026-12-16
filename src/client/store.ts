@@ -11,7 +11,7 @@ import { JEV_PROVIDER, isValidJevApiKey } from '../jev-shared.ts'
 import {
   BLACK, BOARD_SIZE, CELL_COUNT, EMPTY, TENGEN, WHITE,
   hasEmpty, isLegalMove, requestAiMove, winsAt,
-  type Board, type Cell, type GameMode, type MoveResponse, type Thinking,
+  type Board, type Cell, type GameMode, type GomokuSide, type MoveResponse, type Thinking,
 } from './game.ts'
 
 /** One entry in the per-move reasoning log. */
@@ -98,6 +98,10 @@ export interface SettingsState {
   blackPrompt: string | undefined
   /** White's custom system prompt; undefined uses the node half's default. */
   whitePrompt: string | undefined
+  /** Whether the local threat-hint service provides opponent-threat hints to Black AI. */
+  blackThreatHint: boolean
+  /** Whether the local threat-hint service provides opponent-threat hints to White AI. */
+  whiteThreatHint: boolean
   groups: ModelGroup[]
   modelsError: string | undefined
 }
@@ -119,6 +123,8 @@ interface PersistedSettings {
   whiteThinking?: Thinking
   blackPrompt?: string
   whitePrompt?: string
+  blackThreatHint?: boolean
+  whiteThreatHint?: boolean
 }
 
 /** Whether a persisted value is a usable side-model selection. */
@@ -156,13 +162,19 @@ function loadPersistedSettings(): PersistedSettings {
     if (isThinking(value.whiteThinking)) saved.whiteThinking = value.whiteThinking
     if (typeof value.blackPrompt === 'string') saved.blackPrompt = value.blackPrompt
     if (typeof value.whitePrompt === 'string') saved.whitePrompt = value.whitePrompt
+    if (typeof value.blackThreatHint === 'boolean') saved.blackThreatHint = value.blackThreatHint
+    if (typeof value.whiteThreatHint === 'boolean') saved.whiteThreatHint = value.whiteThreatHint
     return saved
   } catch {
     return {}
   }
 }
 
-/** Persist the user settings; a storage failure is non-fatal (the page keeps them in memory). */
+/** Last persisted JSON + Storage instance to avoid redundant localStorage writes. */
+let lastPersistedJson: string | null = null
+let lastPersistedStorage: Storage | null = null
+
+/** Persist the user settings; skips identical writes and treats storage errors as non-fatal. */
 function persistSettings(settings: SettingsState): void {
   if (typeof localStorage === 'undefined') return
   const data: PersistedSettings = {
@@ -173,9 +185,15 @@ function persistSettings(settings: SettingsState): void {
     whiteThinking: settings.whiteThinking,
     blackPrompt: settings.blackPrompt,
     whitePrompt: settings.whitePrompt,
+    blackThreatHint: settings.blackThreatHint,
+    whiteThreatHint: settings.whiteThreatHint,
   }
+  const serialized = JSON.stringify(data)
+  if (lastPersistedStorage === localStorage && lastPersistedJson === serialized) return
   try {
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(data))
+    localStorage.setItem(SETTINGS_STORAGE_KEY, serialized)
+    lastPersistedStorage = localStorage
+    lastPersistedJson = serialized
   } catch {
     /* quota/private mode: settings stay in memory for this page */
   }
@@ -220,6 +238,8 @@ function defaultSettings(): SettingsState {
     maxMoveOutputTokens: DEFAULT_MAX_MOVE_OUTPUT_TOKENS,
     blackPrompt: undefined,
     whitePrompt: undefined,
+    blackThreatHint: true,
+    whiteThreatHint: true,
     groups: [],
     modelsError: undefined,
   }
@@ -237,6 +257,8 @@ function freshSettings(): SettingsState {
     whiteThinking: saved.whiteThinking,
     blackPrompt: saved.blackPrompt,
     whitePrompt: saved.whitePrompt,
+    blackThreatHint: saved.blackThreatHint ?? true,
+    whiteThreatHint: saved.whiteThreatHint ?? true,
   }
 }
 
@@ -246,6 +268,31 @@ const listeners = new Set<() => void>()
 let generation = 0
 /** The in-flight move request's abort handle (cancelled on new game / teardown). */
 let abort: AbortController | null = null
+/** Active watchdog timer id for the current in-flight move request. */
+let watchdogTimer: number | undefined
+/** Scheduled zero-delay timer id for chaining the next AI move. */
+let nextMoveTimer: number | undefined
+
+/** Clear active client-side timers for move scheduling and watchdog timeouts. */
+function clearPendingTimers(): void {
+  if (typeof window === 'undefined') return
+  if (watchdogTimer !== undefined) {
+    window.clearTimeout(watchdogTimer)
+    watchdogTimer = undefined
+  }
+  if (nextMoveTimer !== undefined) {
+    window.clearTimeout(nextMoveTimer)
+    nextMoveTimer = undefined
+  }
+}
+
+/** Abort any in-flight AI move request and clear pending timers on plugin unload. */
+export function disposeStore(): void {
+  generation += 1
+  clearPendingTimers()
+  abort?.abort()
+  abort = null
+}
 
 /** Subscribe to store changes (useSyncExternalStore's subscribe). */
 export function subscribe(listener: () => void): () => void {
@@ -424,7 +471,9 @@ async function fetchModels(): Promise<void> {
 /** Start a new game in the given mode (or the current one), opening with AI when required. */
 export function newGame(mode?: GameMode): void {
   generation += 1
+  clearPendingTimers()
   abort?.abort()
+  abort = null
   const nextMode = mode ?? snapshot.settings.mode
   commitGame(freshGame())
   if (nextMode === 'white' || nextMode === 'both') scheduleAi()
@@ -464,21 +513,102 @@ export function togglePause(): void {
     commitGame({ ...game, paused: false })
     if (isAiTurn(settings.mode, game.turn)) scheduleAi()
   } else {
+    clearPendingTimers()
     abort?.abort()
-    commitGame({ ...game, paused: true, thinking: false })
+    abort = null
+    commitGame({ ...game, paused: true, thinking: false, thinkingSince: undefined })
   }
 }
 
-/** Apply one settings patch (model selection, thinking, overrides, prompt). */
+/** Whether two SideModel values select the same provider and model. */
+function sameSideModel(a: SideModel, b: SideModel): boolean {
+  return a.provider === b.provider && a.model === b.model
+}
+
+/** Apply one settings patch (model selection, thinking, overrides, prompt, threat hints). */
 export function patchSettings(patch: Partial<SettingsState>): void {
-  commitSettings({ ...snapshot.settings, ...patch })
+  const current = snapshot.settings
+  let changed = false
+  for (const key of Object.keys(patch) as (keyof SettingsState)[]) {
+    const nextVal = patch[key]
+    const prevVal = current[key]
+    if ((key === 'blackModel' || key === 'whiteModel')
+      && nextVal !== undefined && prevVal !== undefined) {
+      if (!sameSideModel(prevVal as SideModel, nextVal as SideModel)) {
+        changed = true
+        break
+      }
+      continue
+    }
+    if (!Object.is(prevVal, nextVal)) {
+      changed = true
+      break
+    }
+  }
+  if (!changed) return
+  commitSettings({ ...current, ...patch })
+}
+
+/** Enable or disable the local threat-hint service for Black or White. */
+export function setThreatHint(side: GomokuSide, enabled: boolean): void {
+  patchSettings(side === 'black' ? { blackThreatHint: enabled } : { whiteThreatHint: enabled })
+}
+
+/** Toggle the local threat-hint service for Black or White. */
+export function toggleThreatHint(side: GomokuSide): void {
+  const current = side === 'black' ? snapshot.settings.blackThreatHint : snapshot.settings.whiteThreatHint
+  setThreatHint(side, !current)
+}
+
+/** Resolved display information for one side (Black or White) on the playing page. */
+export interface SideDisplayInfo {
+  side: GomokuSide
+  /** True when the human controls this side in the active mode. */
+  isHuman: boolean
+  /** Display name of the configured AI model (from catalog or raw id), or undefined if unset. */
+  modelName: string | undefined
+  /** Display name of the configured AI provider (from catalog or raw id), or undefined if unset. */
+  providerName: string | undefined
+  /** True while the model catalog is still loading and no model is selected yet. */
+  loading: boolean
 }
 
 /**
- * Restore every user setting to its default (model/thinking/prompt/mode/Jev
+ * Resolve how Black or White should be displayed on the playing page:
+ * whether the side is Human or AI, plus the configured AI model and provider
+ * names (updating immediately when settings or the model catalog change).
+ */
+export function resolveSideDisplay(settings: SettingsState, side: GomokuSide): SideDisplayInfo {
+  const isHuman = (side === 'black' && settings.mode === 'black')
+    || (side === 'white' && settings.mode === 'white')
+  const selection = side === 'black' ? settings.blackModel : settings.whiteModel
+  if (selection.provider !== undefined && selection.model !== undefined) {
+    const group = settings.groups.find(entry => entry.provider === selection.provider)
+    const matched = group?.models.find(entry => entry.id === selection.model)
+    return {
+      side,
+      isHuman,
+      modelName: matched?.name ?? selection.model,
+      providerName: group?.displayName ?? selection.provider,
+      loading: false,
+    }
+  }
+  return {
+    side,
+    isHuman,
+    modelName: undefined,
+    providerName: undefined,
+    loading: settings.groups.length === 0 && settings.modelsError === undefined,
+  }
+}
+
+/**
+ * Restore every user setting to its default (model/thinking/prompt/mode/threat hints/Jev
  * key) without touching the board or the loaded model catalog.
  */
 export function resetSettings(): void {
+  lastPersistedJson = null
+  lastPersistedStorage = null
   if (typeof localStorage !== 'undefined') {
     try { localStorage.removeItem(SETTINGS_STORAGE_KEY) } catch { /* page-memory only */ }
   }
@@ -544,6 +674,11 @@ function sidePromptOf(settings: SettingsState, turn: Cell): string | undefined {
   return turn === BLACK ? settings.blackPrompt : settings.whitePrompt
 }
 
+/** Whether the local threat-hint service is enabled for this turn color. */
+function sideThreatHintOf(settings: SettingsState, turn: Cell): boolean {
+  return turn === BLACK ? settings.blackThreatHint : settings.whiteThreatHint
+}
+
 /**
  * How long past the node half's own deadline a request may stay silent
  * before the client declares the thinking interrupted (the node half answers
@@ -589,6 +724,7 @@ function scheduleAi(attempt: number = 1): void {
   // A new move supersedes anything still in flight (a resume racing a stale
   // timer, a retry click): abort it first, so two models never generate at
   // once and a late reply can never overwrite the new request.
+  clearPendingTimers()
   abort?.abort()
   const startedAt = Date.now()
   commitGame({ ...game, thinking: true, thinkingSince: startedAt })
@@ -599,10 +735,13 @@ function scheduleAi(attempt: number = 1): void {
   // plus margin, abort it — the catch below then records an interruption
   // instead of leaving the board stuck on "AI 思考中" forever.
   const watchdog = window.setTimeout(() => {
+    if (watchdogTimer === watchdog) watchdogTimer = undefined
     if (gen === generation && seq === requestSeq) controller.abort()
   }, settings.moveTimeoutMs + WATCHDOG_MARGIN_MS)
+  watchdogTimer = watchdog
   const system = sidePromptOf(settings, turn)
   const thinking = sideThinkingOf(settings, turn)
+  const threatHint = sideThreatHintOf(settings, turn)
   requestAiMove({
     provider: model.provider,
     model: model.model,
@@ -613,15 +752,18 @@ function scheduleAi(attempt: number = 1): void {
       : (thinking !== undefined ? { thinking } : {})),
     moveTimeoutMs: settings.moveTimeoutMs,
     maxMoveOutputTokens: settings.maxMoveOutputTokens,
+    threatHint,
     ...(system !== undefined ? { system } : {}),
   }, controller.signal)
     .then((reply: MoveResponse) => {
       window.clearTimeout(watchdog)
+      if (watchdogTimer === watchdog) watchdogTimer = undefined
       if (gen !== generation || seq !== requestSeq) return
       applyAiReply(reply, turn, gen, attempt, Date.now() - startedAt)
     })
     .catch((error: unknown) => {
       window.clearTimeout(watchdog)
+      if (watchdogTimer === watchdog) watchdogTimer = undefined
       if (gen !== generation || seq !== requestSeq) return
       const current = snapshot.game
       if (current.turn !== turn) return
@@ -644,6 +786,7 @@ function scheduleAi(attempt: number = 1): void {
       commitGame({
         ...current,
         thinking: false,
+        thinkingSince: undefined,
         log: [...current.log, {
           n: current.moveCount + 1, side: sideOf(turn), move: null, reasoning: '', error: message,
           durationMs: Date.now() - startedAt,
@@ -692,7 +835,10 @@ function applyAiReply(
       if (!gameOver(withLog) && isAiTurn(settings.mode, withLog.turn)) {
         // A zero-delay hop keeps the next move flowing; a timed pause would be
         // throttled to seconds in a backgrounded sidebar tab.
-        window.setTimeout(() => { if (gen === generation) scheduleAi() }, 0)
+        nextMoveTimer = window.setTimeout(() => {
+          nextMoveTimer = undefined
+          if (gen === generation) scheduleAi()
+        }, 0)
       }
       return
     }
@@ -702,7 +848,10 @@ function applyAiReply(
     // so the re-entrant scheduleAi can pass its own in-flight guard.
     if (attempt < MAX_AI_ATTEMPTS) {
       commitGame({ ...game, thinking: false, thinkingSince: undefined })
-      window.setTimeout(() => { if (gen === generation) scheduleAi(attempt + 1) }, 0)
+      nextMoveTimer = window.setTimeout(() => {
+        nextMoveTimer = undefined
+        if (gen === generation) scheduleAi(attempt + 1)
+      }, 0)
       return
     }
   }

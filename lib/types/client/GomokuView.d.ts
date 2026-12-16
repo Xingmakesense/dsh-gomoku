@@ -9,5 +9,5 @@ export type GomokuViewProps = TabComponentProps & {
 };
 /** The tab's + menu and settings-nav icon: a small four-stone grid. */
 export declare function gomokuIcon(size?: number): import("react").JSX.Element;
-/** The gomoku sidebar page body: board + game-start controls. */
+/** The gomoku sidebar page body: status, Black/White AI roster, board, controls, and threat-hint toggles. */
 export declare function GomokuView({ ctx, t, useTheme }: GomokuViewProps): import("react").JSX.Element;

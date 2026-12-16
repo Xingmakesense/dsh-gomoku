@@ -200,6 +200,8 @@ export interface MoveRequestBody {
   moveTimeoutMs?: number
   /** Per-request output-token cap override; absent uses the config default. */
   maxMoveOutputTokens?: number
+  /** Whether to inject local threat-hint advice for this side (default true). */
+  threatHint?: boolean
 }
 
 /**
@@ -214,6 +216,9 @@ export function isLegalMove(board: readonly number[], row: number, col: number):
     && board[row * BOARD_SIZE + col] === EMPTY
 }
 
+const BOARD_HEADER_TENS = '  ' + Array.from({ length: BOARD_SIZE }, (_, col) => String(Math.floor(col / 10))).join('')
+const BOARD_HEADER_UNITS = '  ' + Array.from({ length: BOARD_SIZE }, (_, col) => String(col % 10)).join('')
+
 /**
  * Render the board as the 16-line labeled text the prompt describes: a
  * column-number header (digits aligned over their columns) followed by one
@@ -227,9 +232,7 @@ export function boardText(board: readonly number[]): string {
   // left and a two-digit column header (tens over units). The previous
   // three-characters-per-cell grid said the same thing in ~2.5x the text; the
   // model pays for every character on every move.
-  const tens = Array.from({ length: BOARD_SIZE }, (_, col) => String(Math.floor(col / 10))).join('')
-  const units = Array.from({ length: BOARD_SIZE }, (_, col) => String(col % 10)).join('')
-  const lines: string[] = [`  ${tens}`, `  ${units}`]
+  const lines: string[] = [BOARD_HEADER_TENS, BOARD_HEADER_UNITS]
   for (let row = 0; row < BOARD_SIZE; row += 1) {
     let line = String(row).padStart(2)
     for (let col = 0; col < BOARD_SIZE; col += 1) {
@@ -386,6 +389,8 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 
 /** How long one provider's model capabilities are trusted before a refresh. */
 const MODEL_INFO_TTL_MS = 5 * 60_000
+/** Upper bound on cached model entries so a long-lived host never leaks memory. */
+const MODEL_INFO_CACHE_MAX = 128
 
 /** Provider/model capability cache, so a move does not pay a lookup roundtrip. */
 const modelInfoCache = new Map<string, { at: number; info: LlmResolvedModelInfo }>()
@@ -407,9 +412,14 @@ async function cachedModelInfo(
   signal: AbortSignal,
 ): Promise<LlmResolvedModelInfo> {
   const key = provider + '/' + model
+  const now = Date.now()
   const cached = modelInfoCache.get(key)
-  if (cached !== undefined && Date.now() - cached.at < MODEL_INFO_TTL_MS) return cached.info
+  if (cached !== undefined && now - cached.at < MODEL_INFO_TTL_MS) return cached.info
   const info = await ctx.llm.resolveModelInfo(provider, model, signal)
+  if (modelInfoCache.size >= MODEL_INFO_CACHE_MAX && !modelInfoCache.has(key)) {
+    const oldest = modelInfoCache.keys().next().value
+    if (oldest !== undefined) modelInfoCache.delete(oldest)
+  }
   modelInfoCache.set(key, { at: Date.now(), info })
   return info
 }
@@ -540,6 +550,9 @@ export function validateMoveRequest(value: unknown): MoveRequestBody {
   if (system !== undefined && typeof system !== 'string') {
     throw new Error('system 必须是字符串')
   }
+  if (candidate.threatHint !== undefined && typeof candidate.threatHint !== 'boolean') {
+    throw new Error('threatHint 必须是布尔值')
+  }
   return {
     provider: candidate.provider,
     model: candidate.model,
@@ -550,37 +563,52 @@ export function validateMoveRequest(value: unknown): MoveRequestBody {
     ...(candidate.thinking !== undefined ? { thinking: candidate.thinking } : {}),
     ...(candidate.moveTimeoutMs !== undefined ? { moveTimeoutMs: candidate.moveTimeoutMs } : {}),
     ...(candidate.maxMoveOutputTokens !== undefined ? { maxMoveOutputTokens: candidate.maxMoveOutputTokens } : {}),
+    ...(candidate.threatHint !== undefined ? { threatHint: candidate.threatHint } : {}),
   }
 }
 
-/** Frame the user message for one move attempt (board + side + optional corrective feedback). */
-export function buildMoveUserMessage(request: MoveRequestBody, previous: string | undefined, reason: string | undefined): RequestUserInput {
+/** Build the reusable base lines (board + optional threat hint) once per move. */
+function buildMoveBaseText(request: MoveRequestBody): string {
   const sideLabel = request.side === 'black' ? '黑方' : '白方'
   const lines = [
     `你执${sideLabel}。当前棋盘（黑=B，白=W，空=·；上方两行是列号的十位与个位，左侧是行号）：`,
     boardText(request.board),
     `轮到你（${sideLabel}）落子。请只返回合法的 JSON 落子。`,
   ]
-  // Tell the model what the position actually contains; the hint is advice,
-  // never a forced move.
-  const report = analyzeThreats(request.board, request.side)
-  lines.push('', '# 威胁提示（程序判定，仅作参考，不强制落子）', threatHintText(report, request.side))
-  // Ranked options: the model still decides, but the obvious tactical points
-  // no longer have to be rediscovered on every move.
-  const options = candidateOptions(report, request.side)
-  if (options.length > 0) {
-    lines.push('', '# 候选选项（程序按威胁排序，建议优先选择）')
-    options.forEach((option, index) => {
-      lines.push(`${index + 1}. (${option.row},${option.col}) —— ${option.reason}`)
-    })
-    lines.push('优先从上述选项中选择；如果都不合适，可以另选其他合法空点。')
+  // Only run local threat analysis and append advice when enabled for this side.
+  if (request.threatHint !== false) {
+    // Tell the model what the position actually contains; the hint is advice,
+    // never a forced move.
+    const report = analyzeThreats(request.board, request.side)
+    lines.push('', '# 威胁提示（程序判定，仅作参考，不强制落子）', threatHintText(report, request.side))
+    // Ranked options: the model still decides, but the obvious tactical points
+    // no longer have to be rediscovered on every move.
+    const options = candidateOptions(report, request.side)
+    if (options.length > 0) {
+      lines.push('', '# 候选选项（程序按威胁排序，建议优先选择）')
+      options.forEach((option, index) => {
+        lines.push(`${index + 1}. (${option.row},${option.col}) —— ${option.reason}`)
+      })
+      lines.push('优先从上述选项中选择；如果都不合适，可以另选其他合法空点。')
+    }
   }
+  return lines.join('\n')
+}
+
+/** Frame the user message for one move attempt (board + side + optional corrective feedback). */
+export function buildMoveUserMessage(
+  request: MoveRequestBody,
+  previous: string | undefined,
+  reason: string | undefined,
+  prebuiltBaseText?: string,
+): RequestUserInput {
+  let text = prebuiltBaseText ?? buildMoveBaseText(request)
   if (previous !== undefined && reason !== undefined) {
-    lines.push('', `警告：你上一次的返回不合法（${reason}），完整输出如下：`, previous)
-    lines.push('你的上一次落子已被拒绝。请重新观察棋盘，选择另一个未被占用的空交叉点，不要输出任何思考过程或解释，只返回一个合法的 JSON 对象。')
+    text += `\n\n警告：你上一次的返回不合法（${reason}），完整输出如下：\n${previous}\n`
+      + '你的上一次落子已被拒绝。请重新观察棋盘，选择另一个未被占用的空交叉点，不要输出任何思考过程或解释，只返回一个合法的 JSON 对象。'
   }
   // One-shot requests have no session identity or durable message source.
-  return { role: 'user', content: [{ type: 'text', text: lines.join('\n') }] }
+  return { role: 'user', content: [{ type: 'text', text }] }
 }
 
 /**
@@ -626,10 +654,23 @@ export function apply(ctx: Context, config: Config): void {
   /** Finished moves of this plugin instance, newest last. */
   const moveLog: MoveLogEntry[] = []
 
+  /** Maximum accepted JSON request body size (256 KB) to bound host memory. */
+  const MAX_REQUEST_BODY_BYTES = 262_144
+  /** In-flight route abort controllers so plugin disposal cancels live work. */
+  const activeControllers = new Set<AbortController>()
+
   /** Collect the request body into a parsed JSON value. */
   const readJson = async (req: IncomingMessage): Promise<unknown> => {
     const chunks: Buffer[] = []
-    for await (const chunk of req) chunks.push(chunk as Buffer)
+    let total = 0
+    for await (const chunk of req) {
+      const buf = chunk as Buffer
+      total += buf.length
+      if (total > MAX_REQUEST_BODY_BYTES) {
+        throw new Error('请求体过大')
+      }
+      chunks.push(buf)
+    }
     const raw = Buffer.concat(chunks).toString('utf8')
     if (raw.length === 0) return {}
     return JSON.parse(raw)
@@ -672,8 +713,14 @@ export function apply(ctx: Context, config: Config): void {
               writeJson(200, { efforts: [] })
               return
             }
+            const effortsController = new AbortController()
+            activeControllers.add(effortsController)
+            const onEffortsClose = (): void => {
+              if (!res.writableFinished) effortsController.abort(new Error('gomoku: 客户端已断开'))
+            }
+            res.on('close', onEffortsClose)
             try {
-              const info = await cachedModelInfo(ctx, provider, model, new AbortController().signal)
+              const info = await cachedModelInfo(ctx, provider, model, effortsController.signal)
               const reasoning = info.reasoning
               writeJson(200, {
                 efforts: (reasoning?.efforts ?? []).map(effort => ({ id: effort.id, name: effort.name })),
@@ -684,6 +731,9 @@ export function apply(ctx: Context, config: Config): void {
                 efforts: [],
                 error: error instanceof Error ? error.message : String(error),
               })
+            } finally {
+              res.off('close', onEffortsClose)
+              activeControllers.delete(effortsController)
             }
             return
           }
@@ -738,6 +788,7 @@ export function apply(ctx: Context, config: Config): void {
             const startedAt = Date.now()
             const elapsed = (): number => Date.now() - startedAt
             const controller = new AbortController()
+            activeControllers.add(controller)
             const timer = setTimeout(
               () => { controller.abort(new Error('gomoku: AI 落子超时')) },
               effectiveTimeoutMs,
@@ -804,9 +855,17 @@ export function apply(ctx: Context, config: Config): void {
               let lastReasoning = ''
               let attemptsUsed = 0
               let lastAttempt: MoveAttemptText | undefined
+              // Precompute the board/threat base message once per move (skipping
+              // completely for Jev, which uses the Choice API and ignores chat text).
+              const prebuiltBaseText = request.provider === JEV_PROVIDER
+                ? undefined
+                : buildMoveBaseText(request)
+              const emptyUser: RequestUserInput = { role: 'user', content: [] }
               for (let attempt = 1; attempt <= resolved.maxMoveAttempts; attempt += 1) {
                 attemptsUsed = attempt
-                const user = buildMoveUserMessage(request, lastText, lastReason)
+                const user = request.provider === JEV_PROVIDER
+                  ? emptyUser
+                  : buildMoveUserMessage(request, lastText, lastReason, prebuiltBaseText)
                 const remainingMs = effectiveTimeoutMs - elapsed()
                 if (remainingMs <= 0) break
                 // Keep a slice of the deadline for the fast retry: a slow first
@@ -921,6 +980,7 @@ export function apply(ctx: Context, config: Config): void {
             } finally {
               clearTimeout(timer)
               res.off('close', onResponseClose)
+              activeControllers.delete(controller)
             }
             return
           }
@@ -932,8 +992,9 @@ export function apply(ctx: Context, config: Config): void {
       },
     })
     return () => {
-      // Drop the capability cache with the plugin: a re-registered adapter may
-      // advertise different efforts.
+      // Abort any live in-flight requests and drop the capability cache on unload.
+      for (const active of activeControllers) active.abort(new Error('gomoku: 插件已卸载'))
+      activeControllers.clear()
       modelInfoCache.clear()
       dispose()
     }

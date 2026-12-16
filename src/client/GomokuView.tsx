@@ -1,13 +1,14 @@
 /**
- * The gomoku Better Sidebar page: the board and the game-start controls
- * only. Model selection, thinking levels and prompts live in the plugin's
- * settings page (Settings → Gomoku), so the sidebar stays a board.
+ * The gomoku Better Sidebar page: the board, Black/White AI roster, game-start
+ * controls, and per-side local threat-hint switches. Model selection, thinking
+ * levels and prompts live in the plugin's settings page (Settings → Gomoku),
+ * so the sidebar stays focused on play.
  *
  * The game state lives in the module-level store (see store.ts), so switching
  * tabs or collapsing the sidebar never resets a game or interrupts an
  * in-flight AI move.
  */
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { memo, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import type { TabComponentProps } from 'dsh-better-sidebar'
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: pulls the standard `useTheme` prop declaration.
@@ -20,8 +21,9 @@ import {
   type Cell, type GameMode,
 } from './game.ts'
 import {
-  changeMode, getSnapshot, loadModels, newGame, placeStone, retryMove, subscribe, togglePause,
-  type GameState,
+  changeMode, getSnapshot, loadModels, newGame, placeStone, resolveSideDisplay,
+  retryMove, subscribe, togglePause, toggleThreatHint,
+  type GameState, type SettingsState, type SideDisplayInfo,
 } from './store.ts'
 import css from './Gomoku.module.css'
 
@@ -83,6 +85,38 @@ function statusDotClass(game: GameState, error: boolean, settled: boolean): stri
   return game.turn === BLACK ? css.dotBlack : css.dotWhite
 }
 
+/**
+ * Isolated status text with a live 1-second elapsed timer while AI thinks.
+ * Keeping the ticker inside this leaf component prevents the 225 board cells
+ * from re-rendering every second during AI thinking.
+ */
+function StatusLabel({
+  thinking, thinkingSince, baseText, error, t,
+}: {
+  thinking: boolean
+  thinkingSince: number | undefined
+  baseText: string
+  error: boolean
+  t: GomokuT
+}) {
+  const [thinkSeconds, setThinkSeconds] = useState(0)
+  useEffect(() => {
+    if (!thinking || thinkingSince === undefined) {
+      setThinkSeconds(0)
+      return
+    }
+    const read = (): void => { setThinkSeconds(Math.max(0, Math.floor((Date.now() - thinkingSince) / 1000))) }
+    read()
+    const timer = window.setInterval(read, 1000)
+    return () => { window.clearInterval(timer) }
+  }, [thinking, thinkingSince])
+
+  const text = thinking && thinkSeconds > 0
+    ? t('status.thinking.elapsed', { s: thinkSeconds })
+    : baseText
+  return <div className={css.status + (error ? ' ' + css.statusError : '')}>{text}</div>
+}
+
 /** Keep mode guidance separate from the board itself. */
 function BoardHint({ paused, opening, mode, t }: {
   paused: boolean
@@ -99,8 +133,118 @@ function BoardHint({ paused, opening, mode, t }: {
   </div>
 }
 
-/** One intersection: clickable when it is the human's turn. */
-function CellButton({
+/** Format one side's AI model fallback label when no model is selected. */
+function modelFallbackText(info: SideDisplayInfo, t: GomokuT): string {
+  return info.loading ? t('players.ai.loading') : t('players.ai.unset')
+}
+
+/** One side's player badge showing Black/White stone, Human/AI role, and configured AI. */
+function PlayerCard({
+  info, active, t,
+}: {
+  info: SideDisplayInfo
+  active: boolean
+  t: GomokuT
+}) {
+  const isBlack = info.side === 'black'
+  const sideLabel = t(isBlack ? 'players.black' : 'players.white')
+  const roleLabel = t(info.isHuman ? 'players.role.human' : 'players.role.ai')
+  const configuredModel = info.modelName ?? modelFallbackText(info, t)
+  const primaryText = info.isHuman ? t('players.human') : configuredModel
+  const secondaryText = info.isHuman
+    ? t('players.configured.ai', { model: configuredModel })
+    : (info.providerName ?? '')
+  const fullTitle = info.modelName !== undefined && info.providerName !== undefined
+    ? `${sideLabel} · ${info.providerName} / ${info.modelName}`
+    : `${sideLabel} · ${configuredModel}`
+
+  return (
+    <div
+      className={css.playerCard + (active ? ' ' + css.playerCardActive : '')}
+      title={fullTitle}
+    >
+      <div className={css.playerCardHead}>
+        <span className={css.titleStone + ' ' + (isBlack ? css.titleStoneBlack : css.titleStoneWhite)} aria-hidden="true" />
+        <span className={css.playerSide}>{sideLabel}</span>
+        <span className={css.playerRole + (info.isHuman ? ' ' + css.playerRoleHuman : '')}>{roleLabel}</span>
+      </div>
+      <div className={css.playerPrimary}>{primaryText}</div>
+      {secondaryText !== '' && <div className={css.playerSecondary}>{secondaryText}</div>}
+    </div>
+  )
+}
+
+/** Compact two-column roster displaying Black's and White's configured AI / Human status. */
+function PlayersStrip({
+  settings, turn, settled, t,
+}: {
+  settings: SettingsState
+  turn: Cell
+  settled: boolean
+  t: GomokuT
+}) {
+  const black = resolveSideDisplay(settings, 'black')
+  const white = resolveSideDisplay(settings, 'white')
+  return (
+    <div className={css.playersRow} role="group" aria-label={t('players.aria')}>
+      <PlayerCard info={black} active={!settled && turn === BLACK} t={t} />
+      <PlayerCard info={white} active={!settled && turn === WHITE} t={t} />
+    </div>
+  )
+}
+
+/** Per-side toggle switches below the playing controls for the local threat-hint service. */
+function ThreatHintBar({
+  blackEnabled, whiteEnabled, t,
+}: {
+  blackEnabled: boolean
+  whiteEnabled: boolean
+  t: GomokuT
+}) {
+  return (
+    <div className={css.threatBar}>
+      <div className={css.threatHeader}>
+        <span className={css.threatTitle}>{t('threat.section')}</span>
+        <span className={css.threatDesc}>{t('threat.desc')}</span>
+      </div>
+      <div className={css.threatSwitches}>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={blackEnabled}
+          aria-label={t('threat.toggle.aria.black')}
+          className={css.threatSwitch + (blackEnabled ? ' ' + css.threatSwitchOn : '')}
+          onClick={() => toggleThreatHint('black')}
+        >
+          <span className={css.titleStone + ' ' + css.titleStoneBlack} aria-hidden="true" />
+          <span className={css.threatSwitchLabel}>{t('threat.black')}</span>
+          <span className={css.switchTrack + (blackEnabled ? ' ' + css.switchTrackOn : '')} aria-hidden="true">
+            <span className={css.switchThumb} />
+          </span>
+          <span className={css.threatSwitchState}>{t(blackEnabled ? 'threat.on' : 'threat.off')}</span>
+        </button>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={whiteEnabled}
+          aria-label={t('threat.toggle.aria.white')}
+          className={css.threatSwitch + (whiteEnabled ? ' ' + css.threatSwitchOn : '')}
+          onClick={() => toggleThreatHint('white')}
+        >
+          <span className={css.titleStone + ' ' + css.titleStoneWhite} aria-hidden="true" />
+          <span className={css.threatSwitchLabel}>{t('threat.white')}</span>
+          <span className={css.switchTrack + (whiteEnabled ? ' ' + css.switchTrackOn : '')} aria-hidden="true">
+            <span className={css.switchThumb} />
+          </span>
+          <span className={css.threatSwitchState}>{t(whiteEnabled ? 'threat.on' : 'threat.off')}</span>
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/** One intersection: clickable when it is the human's turn. Memoized to avoid 225-cell re-renders. */
+const CellButton = memo(function CellButton({
   row, col, cell, last, playable, preview, onClick, onHover, onLeave,
 }: {
   row: number
@@ -139,7 +283,7 @@ function CellButton({
       </button>
     </span>
   )
-}
+})
 
 /**
  * Position the coordinate chip above the hovered intersection, kept inside
@@ -163,14 +307,15 @@ function coordTipStyle(row: number, col: number): { left: string; top: string; t
   return { left: left + '%', top: top + '%', transform: 'translate(' + translateX + ', ' + translateY + ')' }
 }
 
-/** The gomoku sidebar page body: board + game-start controls. */
+/** The gomoku sidebar page body: status, Black/White AI roster, board, controls, and threat-hint toggles. */
 export function GomokuView({ ctx, t, useTheme }: GomokuViewProps) {
   // Follow a live language switch; `t` reads the active locale at call time.
   useSyncExternalStore(
     (onChange) => ctx.locale.subscribe(onChange),
     () => ctx.locale.getSnapshot(),
+    () => ctx.locale.getSnapshot(),
   )
-  const { game, settings } = useSyncExternalStore(subscribe, getSnapshot)
+  const { game, settings } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
   // The intersection under the pointer/focus, for the coordinate chip.
   const [hovered, setHovered] = useState<{ row: number; col: number } | null>(null)
   // Follow the framework theme hook so native bits of the page (scrollbars,
@@ -181,29 +326,18 @@ export function GomokuView({ ctx, t, useTheme }: GomokuViewProps) {
   // calls this (idempotent once loaded).
   useEffect(() => { loadModels() }, [])
 
+  const handleHover = useCallback((row: number, col: number) => {
+    setHovered(prev => (prev !== null && prev.row === row && prev.col === col ? prev : { row, col }))
+  }, [])
+  const handleLeave = useCallback(() => { setHovered(null) }, [])
+
   const status = statusCopy(game, t)
-  // A live elapsed counter turns a silent wait into visible progress: the
-  // second and later AI moves can take minutes on a reasoning model, and an
-  // unexplained pause used to read as "stuck".
-  const [thinkSeconds, setThinkSeconds] = useState(0)
-  useEffect(() => {
-    if (!game.thinking || game.thinkingSince === undefined) {
-      setThinkSeconds(0)
-      return
-    }
-    const since = game.thinkingSince
-    const read = (): void => { setThinkSeconds(Math.max(0, Math.floor((Date.now() - since) / 1000))) }
-    read()
-    const timer = window.setInterval(read, 1000)
-    return () => { window.clearInterval(timer) }
-  }, [game.thinking, game.thinkingSince])
-  const statusText = game.thinking && thinkSeconds > 0
-    ? t('status.thinking.elapsed', { s: thinkSeconds })
-    : status.text
   const settled = game.winner !== EMPTY || game.draw
   const humanTurn = (settings.mode === 'black' && game.turn === BLACK)
     || (settings.mode === 'white' && game.turn === WHITE)
   const opening = game.moveCount === 0
+  const playable = !settled && !game.thinking && (game.paused || humanTurn)
+  const preview = playable ? game.turn : EMPTY
   // A failed AI move leaves the game waiting on that side; offer a retry
   // (the store ignores it when it is the human's turn or a request is live).
   // While paused the human owns the board, so no retry is offered.
@@ -213,12 +347,18 @@ export function GomokuView({ ctx, t, useTheme }: GomokuViewProps) {
   return (
     <div
       className={css.view}
-      data-gomoku-theme={scheme}
+      data-dsh-gomoku-theme={scheme}
       style={{ colorScheme: scheme }}
     >
       <div className={css.statusRow}>
         <span className={css.statusDot + ' ' + statusDot} aria-hidden="true" />
-        <div className={css.status + (status.error ? ' ' + css.statusError : '')}>{statusText}</div>
+        <StatusLabel
+          thinking={game.thinking}
+          thinkingSince={game.thinkingSince}
+          baseText={status.text}
+          error={status.error}
+          t={t}
+        />
         {retryableError && (
           <button type="button" className={css.retry} onClick={retryMove}>{t('status.retry')}</button>
         )}
@@ -226,12 +366,13 @@ export function GomokuView({ ctx, t, useTheme }: GomokuViewProps) {
 
       <BoardHint paused={game.paused} opening={opening} mode={settings.mode} t={t} />
 
+      <PlayersStrip settings={settings} turn={game.turn} settled={settled} t={t} />
+
       <div className={css.board} role="grid" aria-label={t('tab.label')}>
         {game.board.map((cell, index) => {
-          const row = Math.floor(index / BOARD_SIZE)
+          const row = (index / BOARD_SIZE) | 0
           const col = index % BOARD_SIZE
           const last = game.lastMove !== null && game.lastMove.row === row && game.lastMove.col === col
-          const playable = !settled && !game.thinking && (game.paused || humanTurn)
           return (
             <CellButton
               key={index}
@@ -240,10 +381,10 @@ export function GomokuView({ ctx, t, useTheme }: GomokuViewProps) {
               cell={cell}
               last={last}
               playable={playable}
-              preview={playable ? game.turn : EMPTY}
+              preview={preview}
               onClick={placeStone}
-              onHover={(row, col) => setHovered({ row, col })}
-              onLeave={() => setHovered(null)}
+              onHover={handleHover}
+              onLeave={handleLeave}
             />
           )
         })}
@@ -254,9 +395,8 @@ export function GomokuView({ ctx, t, useTheme }: GomokuViewProps) {
         )}
       </div>
 
-      {/* Below the board: the mode selector and the new-game / pause actions.
-          Inline SVG icons (no image assets) paired with text labels; the pause
-          button turns amber while paused. */}
+      {/* Below the board: the mode selector, new-game / pause actions, and
+          local threat-hint toggles for Black and White. */}
       <div className={css.bottomBar}>
         <div className={css.modeRow}>
           <span className={css.label}>{t('panel.mode')}</span>
@@ -303,6 +443,13 @@ export function GomokuView({ ctx, t, useTheme }: GomokuViewProps) {
             <span>{game.paused ? t('panel.resume') : t('panel.pause')}</span>
           </button>
         </div>
+
+        <ThreatHintBar
+          blackEnabled={settings.blackThreatHint}
+          whiteEnabled={settings.whiteThreatHint}
+          t={t}
+        />
+
         <div className={css.settingsHint}>{t('board.settings.hint')}</div>
       </div>
     </div>

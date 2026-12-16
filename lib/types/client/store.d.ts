@@ -1,4 +1,4 @@
-import { EMPTY, type Board, type Cell, type GameMode, type Thinking } from './game.ts';
+import { EMPTY, type Board, type Cell, type GameMode, type GomokuSide, type Thinking } from './game.ts';
 /** One entry in the per-move reasoning log. */
 export interface ReasoningEntry {
     /** Move number (1-based). */
@@ -85,6 +85,10 @@ export interface SettingsState {
     blackPrompt: string | undefined;
     /** White's custom system prompt; undefined uses the node half's default. */
     whitePrompt: string | undefined;
+    /** Whether the local threat-hint service provides opponent-threat hints to Black AI. */
+    blackThreatHint: boolean;
+    /** Whether the local threat-hint service provides opponent-threat hints to White AI. */
+    whiteThreatHint: boolean;
     groups: ModelGroup[];
     modelsError: string | undefined;
 }
@@ -101,6 +105,8 @@ export interface Snapshot {
 }
 /** A fresh empty board. */
 export declare function emptyBoard(): Board;
+/** Abort any in-flight AI move request and clear pending timers on plugin unload. */
+export declare function disposeStore(): void;
 /** Subscribe to store changes (useSyncExternalStore's subscribe). */
 export declare function subscribe(listener: () => void): () => void;
 /** The current stable snapshot (useSyncExternalStore's getSnapshot). */
@@ -123,10 +129,32 @@ export declare function placeStone(row: number, col: number): void;
  * Releasing the pause hands the turn back to the AI when it is the AI's side.
  */
 export declare function togglePause(): void;
-/** Apply one settings patch (model selection, thinking, overrides, prompt). */
+/** Apply one settings patch (model selection, thinking, overrides, prompt, threat hints). */
 export declare function patchSettings(patch: Partial<SettingsState>): void;
+/** Enable or disable the local threat-hint service for Black or White. */
+export declare function setThreatHint(side: GomokuSide, enabled: boolean): void;
+/** Toggle the local threat-hint service for Black or White. */
+export declare function toggleThreatHint(side: GomokuSide): void;
+/** Resolved display information for one side (Black or White) on the playing page. */
+export interface SideDisplayInfo {
+    side: GomokuSide;
+    /** True when the human controls this side in the active mode. */
+    isHuman: boolean;
+    /** Display name of the configured AI model (from catalog or raw id), or undefined if unset. */
+    modelName: string | undefined;
+    /** Display name of the configured AI provider (from catalog or raw id), or undefined if unset. */
+    providerName: string | undefined;
+    /** True while the model catalog is still loading and no model is selected yet. */
+    loading: boolean;
+}
 /**
- * Restore every user setting to its default (model/thinking/prompt/mode/Jev
+ * Resolve how Black or White should be displayed on the playing page:
+ * whether the side is Human or AI, plus the configured AI model and provider
+ * names (updating immediately when settings or the model catalog change).
+ */
+export declare function resolveSideDisplay(settings: SettingsState, side: GomokuSide): SideDisplayInfo;
+/**
+ * Restore every user setting to its default (model/thinking/prompt/mode/threat hints/Jev
  * key) without touching the board or the loaded model catalog.
  */
 export declare function resetSettings(): void;

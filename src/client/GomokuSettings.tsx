@@ -8,7 +8,7 @@
  * user-adjustable subset to localStorage (the Jev key never leaves page
  * memory). The page updates live while a game is running.
  */
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: the standard `useTheme` and responsive/document hooks on a Slot.
 import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
@@ -93,6 +93,24 @@ function ModelSelect({
   )
 }
 
+/** Shared cached fetch for the node half's default system prompt (fetched once). */
+let defaultPromptCache: string | undefined
+let defaultPromptPromise: Promise<string | undefined> | null = null
+
+function loadDefaultPrompt(): Promise<string | undefined> {
+  if (defaultPromptCache !== undefined) return Promise.resolve(defaultPromptCache)
+  if (defaultPromptPromise !== null) return defaultPromptPromise
+  defaultPromptPromise = fetch('/plugins/gomoku/prompt')
+    .then(response => response.json() as Promise<{ prompt?: string }>)
+    .then((body) => {
+      if (body.prompt !== undefined) defaultPromptCache = body.prompt
+      return body.prompt
+    })
+    .catch(() => undefined)
+    .finally(() => { defaultPromptPromise = null })
+  return defaultPromptPromise
+}
+
 /**
  * One side's system-prompt editor. Starts from the stored value (or the node
  * half's default once loaded, when nothing is stored) and saves back through
@@ -107,23 +125,26 @@ function PromptEditor({
   t: GomokuT
 }) {
   const [text, setText] = useState(value ?? '')
-  const [defaultPrompt, setDefaultPrompt] = useState<string | undefined>(undefined)
-  const [loading, setLoading] = useState(false)
+  const [defaultPrompt, setDefaultPrompt] = useState<string | undefined>(defaultPromptCache)
+  const [loading, setLoading] = useState(defaultPromptCache === undefined)
   const [saved, setSaved] = useState(false)
   const savedTimer = useRef<number | undefined>(undefined)
 
-  // Load the node half's default prompt once, for the restore button and to
-  // show what the model receives when no custom prompt is stored.
+  // Load the node half's default prompt once across both editors, for the
+  // restore button and to show what the model receives when unedited.
   useEffect(() => {
+    if (defaultPromptCache !== undefined) {
+      setDefaultPrompt(defaultPromptCache)
+      setLoading(false)
+      return
+    }
     let cancelled = false
     setLoading(true)
-    fetch('/plugins/gomoku/prompt')
-      .then(response => response.json() as Promise<{ prompt?: string }>)
-      .then((body) => {
-        if (cancelled || body.prompt === undefined) return
-        setDefaultPrompt(body.prompt)
+    void loadDefaultPrompt()
+      .then((prompt) => {
+        if (cancelled || prompt === undefined) return
+        setDefaultPrompt(prompt)
       })
-      .catch(() => { /* the editor stays usable; save still works */ })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
   }, [])
@@ -193,26 +214,30 @@ function EffortSelect({
   const [defaultEffort, setDefaultEffort] = useState<string | undefined>(undefined)
   const [loading, setLoading] = useState(false)
 
-  // Resolve the selected model's native efforts; a model switch supersedes
+  // Resolve the selected model's native efforts; a model switch aborts
   // the previous lookup, and a failure simply leaves the default option.
   useEffect(() => {
     if (provider === undefined || model === undefined) {
       setEfforts([])
       setDefaultEffort(undefined)
+      setLoading(false)
       return
     }
-    let cancelled = false
+    const controller = new AbortController()
     setLoading(true)
-    fetch('/plugins/gomoku/efforts?provider=' + encodeURIComponent(provider) + '&model=' + encodeURIComponent(model))
+    fetch(
+      '/plugins/gomoku/efforts?provider=' + encodeURIComponent(provider) + '&model=' + encodeURIComponent(model),
+      { signal: controller.signal },
+    )
       .then(response => response.json() as Promise<{ efforts?: NativeEffort[]; default?: string }>)
       .then((body) => {
-        if (cancelled) return
+        if (controller.signal.aborted) return
         setEfforts(body.efforts ?? [])
         setDefaultEffort(body.default)
       })
-      .catch(() => { if (!cancelled) { setEfforts([]); setDefaultEffort(undefined) } })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
+      .catch(() => { if (!controller.signal.aborted) { setEfforts([]); setDefaultEffort(undefined) } })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => { controller.abort() }
   }, [provider, model])
 
   // Say which native effort "default" currently resolves to, so the page shows
@@ -347,7 +372,7 @@ function SideSettings({
 
 /** The settings page body. */
 export function GomokuSettings({ t, useTheme }: GomokuSettingsProps) {
-  const { game, settings } = useSyncExternalStore(subscribe, getSnapshot)
+  const { game, settings } = useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set())
   const [resetDone, setResetDone] = useState(false)
   const [logCleared, setLogCleared] = useState(false)
@@ -363,14 +388,17 @@ export function GomokuSettings({ t, useTheme }: GomokuSettingsProps) {
     window.clearTimeout(logTimer.current)
   }, [])
 
-  const toggleEntry = (n: number): void => {
+  const toggleEntry = useCallback((n: number): void => {
     setExpanded(prev => {
       const next = new Set(prev)
       if (next.has(n)) next.delete(n)
       else next.add(n)
       return next
     })
-  }
+  }, [])
+
+  const blackLogs = useMemo(() => game.log.filter(entry => entry.side === 'black'), [game.log])
+  const whiteLogs = useMemo(() => game.log.filter(entry => entry.side === 'white'), [game.log])
 
   const handleReset = (): void => {
     resetSettings()
@@ -391,7 +419,7 @@ export function GomokuSettings({ t, useTheme }: GomokuSettingsProps) {
   return (
     <div
       className={css.settings}
-      data-gomoku-theme={scheme}
+      data-dsh-gomoku-theme={scheme}
       style={{ colorScheme: scheme }}
     >
       <h2 className={css.settingsTitle}>{t('settings.title')}</h2>
@@ -402,7 +430,7 @@ export function GomokuSettings({ t, useTheme }: GomokuSettingsProps) {
           heading={t('panel.black')}
           stone="black"
           settings={settings}
-          logs={game.log.filter(entry => entry.side === 'black')}
+          logs={blackLogs}
           expanded={expanded}
           t={t}
           onToggle={toggleEntry}
@@ -412,7 +440,7 @@ export function GomokuSettings({ t, useTheme }: GomokuSettingsProps) {
           heading={t('panel.white')}
           stone="white"
           settings={settings}
-          logs={game.log.filter(entry => entry.side === 'white')}
+          logs={whiteLogs}
           expanded={expanded}
           t={t}
           onToggle={toggleEntry}

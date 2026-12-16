@@ -131,6 +131,26 @@ describe('DSH host integration', () => {
     expect(adapter.calls[0]).toMatchObject({ reasoningEffort: 'high', system: 'Custom rules', maxTokens: 512 })
   })
 
+  it('omits local threat hints when threatHint is false and includes them when enabled', async () => {
+    const board = Array(225).fill(0)
+    board[7 * 15 + 5] = 2
+    board[7 * 15 + 6] = 2
+    board[7 * 15 + 8] = 2
+    adapter.replies = ['{"move":[7,7]}', '{"move":[7,7]}']
+
+    const withoutHint = await post(base, request({ side: 'black', board, threatHint: false }))
+    expect(withoutHint.status).toBe(200)
+    const textWithout = JSON.stringify(adapter.calls[0]?.messages)
+    expect(textWithout).not.toContain('威胁提示')
+    expect(textWithout).not.toContain('候选选项')
+
+    const withHint = await post(base, request({ side: 'black', board, threatHint: true }))
+    expect(withHint.status).toBe(200)
+    const textWith = JSON.stringify(adapter.calls[1]?.messages)
+    expect(textWith).toContain('威胁提示')
+    expect(textWith).toContain('封堵白活三')
+  })
+
   it('retries an occupied move with corrective feedback at the fastest effort', async () => {
     adapter.replies = ['{"move":[7,7]}', '{"move":[7,8]}']
     const board = Array(225).fill(0)

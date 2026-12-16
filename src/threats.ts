@@ -61,68 +61,34 @@ function inBounds(row: number, col: number): boolean {
 }
 
 /**
- * Count this color's stones through (row, col) along one direction,
- * assuming the cell itself already holds that color.
+ * Count contiguous stones of `color` starting at `(startRow, startCol)` and
+ * stepping by `(dr, dc)` while in bounds.
  */
-function lineCount(board: readonly number[], row: number, col: number, dr: number, dc: number, color: number): number {
-  let count = 1
-  for (const step of [1, -1] as const) {
-    let r = row + dr * step
-    let c = col + dc * step
-    while (inBounds(r, c) && board[r * BOARD_SIZE + c] === color) {
-      count += 1
-      r += dr * step
-      c += dc * step
-    }
+function countRay(
+  board: readonly number[], startRow: number, startCol: number, dr: number, dc: number, color: number,
+): number {
+  let count = 0
+  let r = startRow
+  let c = startCol
+  while (inBounds(r, c) && board[r * BOARD_SIZE + c] === color) {
+    count += 1
+    r += dr
+    c += dc
   }
   return count
 }
 
-/** Whether the stone at (row, col) makes five or more in a line. */
-function winsAt(board: readonly number[], row: number, col: number, color: number): boolean {
-  for (const { dr, dc } of DIRECTIONS) {
-    if (lineCount(board, row, col, dr, dc, color) >= 5) return true
-  }
-  return false
-}
-
 /**
- * Whether an empty point would complete a five for this color along one
- * direction. The point is treated as the color's stone.
+ * Analyze one color's opportunities and threats on the current board without
+ * copying the board array.
+ *
+ * Placing `color` at an empty `(row, col)` forms a contiguous block of length
+ * `centerLen = 1 + pos + neg` along direction `(dr, dc)`. Any empty point
+ * `(qr, qc)` that completes a five through `(row, col)` along `(dr, dc)` must
+ * be the immediate boundary cell right beyond the `+1` or `-1` contiguous run
+ * (otherwise an empty or opponent cell sits between `(qr, qc)` and `(row, col)`),
+ * making the check O(1) rays per direction with zero heap allocations.
  */
-function winsInDirection(
-  board: readonly number[], row: number, col: number, color: number, dr: number, dc: number,
-): boolean {
-  return lineCount(board, row, col, dr, dc, color) >= 5
-}
-
-/**
- * Whether placing this color at (qr, qc) would complete a five that runs
- * through the stone at (pr, pc). Only such a point finishes the shape the
- * placement at (pr, pc) created; a winning point that already existed on the
- * same line elsewhere must not count, or a single live four would mark most of
- * the board as "fours".
- */
-function finishesFiveThrough(
-  board: readonly number[], qr: number, qc: number, pr: number, pc: number,
-  color: number, dr: number, dc: number,
-): boolean {
-  let length = 1
-  let through = qr === pr && qc === pc
-  for (const step of [1, -1] as const) {
-    let r = qr + dr * step
-    let c = qc + dc * step
-    while (inBounds(r, c) && board[r * BOARD_SIZE + c] === color) {
-      length += 1
-      if (r === pr && c === pc) through = true
-      r += dr * step
-      c += dc * step
-    }
-  }
-  return length >= 5 && through
-}
-
-/** Analyze one color's opportunities and threats on the current board. */
 function analyzeSide(board: readonly number[], color: number): SideThreats {
   const five: BoardPoint[] = []
   const fours: BoardPoint[] = []
@@ -130,35 +96,71 @@ function analyzeSide(board: readonly number[], color: number): SideThreats {
     row: [], column: [], diagDown: [], diagUp: [],
   }
 
+  // At least 3 existing stones of `color` are required to form a four or five
+  // via one simulated placement plus at most one finishing move (3 + 1 + 1 = 5).
+  let stoneCount = 0
+  for (let index = 0; index < board.length; index += 1) {
+    if (board[index] === color) stoneCount += 1
+  }
+  if (stoneCount < 3) {
+    return {
+      five,
+      fours,
+      openThrees: DIRECTIONS.map(({ key, label }) => ({ direction: key, label, points: open[key] })),
+    }
+  }
+
+  // Per-direction scratch counts reused across cells to avoid allocations.
+  const posCounts = [0, 0, 0, 0]
+  const negCounts = [0, 0, 0, 0]
+
   for (let index = 0; index < board.length; index += 1) {
     if (board[index] !== EMPTY) continue
-    const row = Math.floor(index / BOARD_SIZE)
+    const row = (index / BOARD_SIZE) | 0
     const col = index % BOARD_SIZE
-    // Simulate this side's stone here so winning-point scans below see it.
-    const next = board.slice()
-    next[index] = color
-    if (winsAt(next, row, col, color)) {
+
+    let isWin = false
+    for (let d = 0; d < DIRECTIONS.length; d += 1) {
+      const { dr, dc } = DIRECTIONS[d]!
+      const pos = countRay(board, row + dr, col + dc, dr, dc, color)
+      const neg = countRay(board, row - dr, col - dc, -dr, -dc, color)
+      posCounts[d] = pos
+      negCounts[d] = neg
+      if (1 + pos + neg >= 5) {
+        isWin = true
+        break
+      }
+    }
+    if (isWin) {
       five.push({ row, col })
       continue
     }
+
     let hasOpenFour = false
     let hasFour = false
-    for (const { key, dr, dc } of DIRECTIONS) {
+    for (let d = 0; d < DIRECTIONS.length; d += 1) {
+      const { key, dr, dc } = DIRECTIONS[d]!
+      const pos = posCounts[d]!
+      const neg = negCounts[d]!
+      const centerLen = 1 + pos + neg
       let finishingPoints = 0
-      // Walk the line through this intersection only: a five that does not
-      // include the stone just placed is not a threat this placement creates.
-      for (const step of [1, -1] as const) {
-        let qr = row + dr * step
-        let qc = col + dc * step
-        while (inBounds(qr, qc)) {
-          if (next[qr * BOARD_SIZE + qc] === EMPTY
-            && finishesFiveThrough(next, qr, qc, row, col, color, dr, dc)) {
-            finishingPoints += 1
-          }
-          qr += dr * step
-          qc += dc * step
-        }
+
+      // Check the first cell beyond the +1 contiguous run.
+      const pr = row + dr * (pos + 1)
+      const pc = col + dc * (pos + 1)
+      if (inBounds(pr, pc) && board[pr * BOARD_SIZE + pc] === EMPTY) {
+        const extra = countRay(board, pr + dr, pc + dc, dr, dc, color)
+        if (centerLen + 1 + extra >= 5) finishingPoints += 1
       }
+
+      // Check the first cell beyond the -1 contiguous run.
+      const nr = row - dr * (neg + 1)
+      const nc = col - dc * (neg + 1)
+      if (inBounds(nr, nc) && board[nr * BOARD_SIZE + nc] === EMPTY) {
+        const extra = countRay(board, nr - dr, nc - dc, -dr, -dc, color)
+        if (centerLen + 1 + extra >= 5) finishingPoints += 1
+      }
+
       if (finishingPoints >= 2) {
         open[key].push({ row, col })
         hasOpenFour = true

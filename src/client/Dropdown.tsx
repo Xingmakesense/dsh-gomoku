@@ -119,7 +119,7 @@ export function Dropdown({
   // Keep the highlighted row inside the scrolling list.
   useEffect(() => {
     if (!open || active < 0) return
-    const node = menuRef.current?.querySelector('[data-active="true"]')
+    const node = menuRef.current?.querySelector('[data-dsh-gomoku-active="true"]')
     if (node instanceof HTMLElement) node.scrollIntoView({ block: 'nearest' })
   }, [open, active])
 
@@ -200,7 +200,7 @@ export function Dropdown({
           id={listId}
           role="listbox"
           aria-labelledby={labelId}
-          data-gomoku-theme={scheme}
+          data-dsh-gomoku-theme={scheme}
           className={css.menu}
           style={{
             left: box.left,
@@ -224,7 +224,7 @@ export function Dropdown({
                 role="option"
                 aria-selected={row.option.value === value}
                 aria-label={row.option.group === '' ? row.option.label : row.option.group + ' · ' + row.option.label}
-                data-active={row.option.index === active ? 'true' : undefined}
+                data-dsh-gomoku-active={row.option.index === active ? 'true' : undefined}
                 className={css.menuOption
                   + (row.option.index === active ? ' ' + css.menuOptionActive : '')
                   + (row.option.value === value ? ' ' + css.menuOptionSelected : '')}

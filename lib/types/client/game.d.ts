@@ -53,6 +53,8 @@ export interface MoveRequest {
     moveTimeoutMs?: number;
     /** Per-request output-token cap override. */
     maxMoveOutputTokens?: number;
+    /** Whether to inject local threat-hint advice for this side (default true). */
+    threatHint?: boolean;
 }
 /** The AI move reply wire body (one of move / draw / error). */
 export interface MoveResponse {

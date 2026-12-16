@@ -29,6 +29,7 @@ import type {} from 'dsh-better-sidebar'
 import { gomokuIcon, GomokuView } from './GomokuView.tsx'
 import { GomokuSettings } from './GomokuSettings.tsx'
 import { NS, en, zh, type GomokuKey } from './locales.ts'
+import { disposeStore } from './store.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
@@ -77,14 +78,20 @@ export function apply(ctx: Context): void {
     order: 140,
   }, ({ size }: SettingsSectionIconOwnerProps) => gomokuIcon(size)))
 
-  ctx.effect(() => ctx.betterSidebar.registerTab({
-    id: 'gomoku',
-    title: () => t('tab.label'),
-    description: () => t('tab.description'),
-    icon: size => gomokuIcon(size),
-    order: 200,
-    // One board per session: re-opening focuses the existing page.
-    single: true,
-    component: props => createElement(GomokuView, { ...props, t, useTheme }),
-  }), 'gomoku: better-sidebar page')
+  ctx.effect(() => {
+    const disposeTab = ctx.betterSidebar.registerTab({
+      id: 'gomoku',
+      title: () => t('tab.label'),
+      description: () => t('tab.description'),
+      icon: size => gomokuIcon(size),
+      order: 200,
+      // One board per session: re-opening focuses the existing page.
+      single: true,
+      component: props => createElement(GomokuView, { ...props, t, useTheme }),
+    })
+    return () => {
+      disposeTab()
+      disposeStore()
+    }
+  }, 'gomoku: better-sidebar page')
 }

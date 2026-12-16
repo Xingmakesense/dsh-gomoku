@@ -140,6 +140,8 @@ export interface MoveRequestBody {
     moveTimeoutMs?: number;
     /** Per-request output-token cap override; absent uses the config default. */
     maxMoveOutputTokens?: number;
+    /** Whether to inject local threat-hint advice for this side (default true). */
+    threatHint?: boolean;
 }
 /**
  * Whether an intersection is inside the board and currently empty.
@@ -193,7 +195,7 @@ export declare function retryDelayMs(attempt: number): number;
  */
 export declare function validateMoveRequest(value: unknown): MoveRequestBody;
 /** Frame the user message for one move attempt (board + side + optional corrective feedback). */
-export declare function buildMoveUserMessage(request: MoveRequestBody, previous: string | undefined, reason: string | undefined): RequestUserInput;
+export declare function buildMoveUserMessage(request: MoveRequestBody, previous: string | undefined, reason: string | undefined, prebuiltBaseText?: string): RequestUserInput;
 /**
  * Mount the gomoku plugin: the three routes plus the move-request lifecycle.
  * @param ctx - host cordis context.
